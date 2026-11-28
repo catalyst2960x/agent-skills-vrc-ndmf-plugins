@@ -21,7 +21,7 @@ npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins
 Pin a release by appending its tag:
 
 ```bash
-npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.5
+npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.5.1
 ```
 
 As a Claude Code plugin:
