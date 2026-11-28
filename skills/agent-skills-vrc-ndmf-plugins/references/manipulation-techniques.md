@@ -96,6 +96,14 @@ common case):
   variant system locks (such as the shader) are silently ignored on
   it. Clear the clone's parent first, which bakes its resolved
   values into a standalone material, then change it.
+- Assigning Material.shader resets the material's renderQueue to
+  the new shader's default; copying the material carries the queue
+  over — the reset happens at the assignment, not at the copy.
+  Code that reassigns a shader and must keep a customized queue
+  reads the queue before the assignment and writes it back after
+  it. When the queue is the source shader's own default there is
+  nothing to restore: writing the read value back would pin it as
+  an explicit override on the new shader.
 - Never round-trip a property through a getter that resolves several
   underlying states into one value in order to "preserve" it across
   a change (Material.renderQueue is the standard example): the

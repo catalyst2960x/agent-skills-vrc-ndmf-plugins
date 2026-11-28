@@ -38,7 +38,9 @@ on a shader this skill produces.
   and the `#undef` pattern
 - A custom inspector derived from `lilToonInspector`
   (`LoadCustomProperties` / `DrawCustomProperties`,
-  `ReplaceToCustomShaders`, shared styles and helpers)
+  `ReplaceToCustomShaders`, shared styles and helpers), with a worked
+  template (`templates/`) carrying the language guard, the section
+  menu's Material-side read/write, and the feature toggle form
 - lilToon's own surface available to custom code (stock uniforms,
   per-texture samplers, sampling macros, helper functions) and the
   `LIL_FEATURE_*` gating that conditions it

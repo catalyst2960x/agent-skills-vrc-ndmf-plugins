@@ -62,6 +62,16 @@ The template's implementations:
   `m_MaterialEditor.ShaderProperty(prop, "Label")` or the
   `lilEditorGUI` helpers.
 
+`LoadCustomProperties` also guards the language load. lilToon's
+language initialisation calls `UpdateLanguage` only while the shared
+language dictionary is empty; a `LoadCustomLanguage` call earlier in
+the session fills the dictionary and leaves the rendering-mode list
+(`lilLanguageManager.sRenderingModeList`) null, which the base GUI
+then dereferences. Initialise first when the list is still null, and
+the derived inspector loads independently of the order in which
+inspectors were opened in the session. The guarded load is part of
+the inspector skeleton (Templates: custom-inspector).
+
 ## Render-mode switching: ReplaceToCustomShaders
 
 lilToon's inspector switches a material between rendering modes by
@@ -119,6 +129,46 @@ over raw `EditorGUILayout` calls for controls that also appear in the
 stock inspector, so the custom section reads as part of the same
 inspector.
 
+## Replicating a stock section
+
+When a custom section replicates a stock section or frame, the drawing
+code consumes more than the draw calls. It also consumes the
+declaration-side data of the stock properties:
+
+- The attributes on the stock property declaration, which decide which
+  drawer renders the row. Carry the attributes over with the property:
+  the same draw call renders a different control for a property
+  declared without its stock attributes. The attribute set and the
+  widget each one selects are tabulated in Properties (lil property
+  attributes).
+- The localisation strings the labels resolve from. A label is resolved
+  from its display-name key through `GetDisplayName`, so a replicated
+  row carries the stock key string itself; a paraphrased string does
+  not resolve to the stock text.
+
+Substituting only the property names leaves rows that render as
+different controls with different labels.
+
+## The Alt label switch
+
+While Alt is held, lilToon's inspector shows property names in
+place of labels — but only where the label passes through lilToon's
+label resolution. A property row drawn with
+`lilEditorGUI.LocalizedProperty` (the overload that takes a label)
+swaps its label to the property's name, checking `Event.current.alt`
+internally; labels resolved through
+`lilLanguageManager.GetDisplayName(MaterialProperty)` or
+`GetDisplayLabel` swap the same way.
+
+Text taken from `GetLoc` and drawn directly does not swap. A custom
+section's heading (the Foldout label) and a feature checkbox whose
+label is a `GetLoc` string stay as they are under Alt.
+
+So in a derived inspector the property rows get the switch by being
+drawn through the label-resolving helpers, and the headings and
+checkboxes do not get it. Documentation for the inspector scopes
+any "Alt shows the property name" statement to the property rows.
+
 ## Section menu (copy, paste, reset, manual)
 
 Every stock section header carries a popup menu at its right end,
@@ -169,6 +219,17 @@ To provide the menu in the stock form:
    lost on a domain reload; state that lifetime where the product
    documents the feature.
 
+The operations move values through the Material, not through the
+`MaterialProperty` fields. An assignment to a `MaterialProperty`
+inside `DrawCustomProperties` does not reach the Material; only a
+write that goes through a drawer (`ShaderProperty`,
+`lilEditorGUI.LocalizedProperty`) lands. Copy therefore reads the
+Material's current values (`GetFloat` / `GetInt` / `GetColor` /
+`GetVector` / `GetTexture`, with `GetTextureScale` /
+`GetTextureOffset`), and Paste and Reset, after assigning to the
+`MaterialProperty`, write the same value to the Material (Templates:
+custom-inspector, `WritePropToMaterial`).
+
 ## Feature toggles and the menu button
 
 When a custom section groups one switchable feature, give the feature
@@ -193,6 +254,14 @@ only:
 - Keep the menu's item set the same in every section of the
   inspector. A section adds an item only when that section has the
   item's target (a manual anchor of its own, for example).
+
+Draw the checkbox from the Material's current value of the toggle
+property and write a change to both the `MaterialProperty` and the
+Material, for the same reason as the section menu's operations: an
+assignment inside `DrawCustomProperties` does not reach the Material.
+The disable-flag form is in Templates (custom-inspector,
+`DrawDisableToggle`); for an enable flag, the on-test and the
+written values invert.
 
 With several features in one inspector, each feature carries its own
 toggle property and its own checkbox under these rules; the toggles

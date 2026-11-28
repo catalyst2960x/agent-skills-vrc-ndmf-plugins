@@ -120,8 +120,8 @@ line-based string directives:
 | `ShaderName "<name>"` | Substituted for `*LIL_SHADER_NAME*`. Also the match key for the conditional forms below. |
 | `EditorName "<class>"` | Substituted for `*LIL_EDITOR_NAME*` — the generated shader's `CustomEditor`. The stock value is `lilToon.lilToonInspector`. |
 | `Replace "<from>" "<to>"` | Literal string replacement applied to the generated shader text. Conditional form `Replace "<name>" "<from>" "<to>"` applies only when the shader name contains `<name>` (a leading `!` inverts). |
-| `InsertPassPre "<file>"` / `InsertPassPost "<file>"` | Inserts the file's content before/after all passes in the SubShader blocks. Same optional name-condition prefix; an RP-suffixed sibling file (for example `NameURP.lilblock`) takes precedence when it exists. When several lines match one shader, the one written last wins — declare the general file first and the name-conditioned overrides after it. |
-| `InsertUsePassPre "<file>"` / `InsertUsePassPost "<file>"` | The same mechanism at the insertion points of a UsePass-style SubShader — before the first and after the last of the passes it borrows. |
+| `InsertPassPre "<file>"` / `InsertPassPost "<file>"` | Inserts the file's content before/after all passes in the SubShader blocks of direct (inlined-pass) templates only — the marker does not exist on UsePass-style templates, so the main (lts) shaders receive nothing from this tag alone. Same optional name-condition prefix; an RP-suffixed sibling file (for example `NameURP.lilblock`) takes precedence when it exists. When several lines match one shader, the one written last wins — declare the general file first and the name-conditioned overrides after it. |
+| `InsertUsePassPre "<file>"` / `InsertUsePassPost "<file>"` | The same mechanism at the insertion points of a UsePass-style SubShader — before the first and after the last of the passes it borrows. Declare both tags when a pass must reach every shader: the two routes do not overlap by template family, so each generated shader receives exactly one insertion. |
 
 Two shipped applications of these directives are worth knowing
 as patterns:

@@ -168,11 +168,11 @@ range and rests on a real-client confirmation.
 ## What Av3Emulator does not reproduce
 
 Response to animation is per property, not per component.
-Measured in Av3Emulator: a Contact Receiver's radius, an
-AudioSource's priority, and a Light's type did not respond
-to animation; a PhysBone's pull, a Light's intensity and
-enabled state, a Scrollbar's number of steps, a Dropdown's
-value, and an AudioSource's volume did.
+A Contact Receiver's radius, an AudioSource's priority, and
+a Light's type do not respond to animation; a PhysBone's
+pull, a Light's intensity and enabled state, a Scrollbar's
+number of steps, a Dropdown's value, and an AudioSource's
+volume do.
 
 
 Av3Emulator supplies parameters and runs state transitions.

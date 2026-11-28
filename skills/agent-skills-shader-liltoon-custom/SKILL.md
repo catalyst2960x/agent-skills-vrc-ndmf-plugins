@@ -46,6 +46,7 @@ or for editing lilToon's own shipped shaders.
 | [Migration](references/migration.md) | Moving materials from stock lilToon to a custom shader: what carries across a reassignment (properties, keywords, render queue), the requirements, and what a cross-package converter takes | `references/migration.md` |
 | [Distribution](references/distribution.md) | Shipping as a VPM package: layout, the lilToon dependency range, the license duty for template-derived files | `references/distribution.md` |
 | [Worked Example](references/worked-example.md) | The vertex-wave example from the official documentation, end to end | `references/worked-example.md` |
+| [Templates](templates/README.md) | Worked sample code for the forms the references describe | `templates/README.md` |
 | [Cheatsheet](CHEATSHEET.md) | Every macro and hook on one page | `CHEATSHEET.md` |
 
 ## Common Mistakes (NEVER list)

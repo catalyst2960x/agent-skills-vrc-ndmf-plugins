@@ -242,6 +242,10 @@ Requires: P-02's rename complete (class name, EditorName, asmdef); the custom pr
    every control writes its property; a `FindProperty` name that
    matches nothing fails here, not at compile time.
 
+The skeleton for the derived inspector, with the language guard, the
+section menu and the feature toggle in place, is Templates
+(custom-inspector).
+
 ## P-10 Verify
 Keys: verify, reimport, export shader, compile, variant count, pipeline, unconfirmed, audit, handover
 Scope: the whole shader · Depth: SKILL.md Core Workflow P-10; Template and Generation (The container format)

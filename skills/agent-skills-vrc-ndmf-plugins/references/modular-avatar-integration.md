@@ -133,6 +133,8 @@ avatar effects in the editor without a build:
     proxy system cannot replace (ParticleSystemRenderer,
     TrailRenderer, LineRenderer, ...), NDMF discards ALL of the
     filter's groups, for every avatar, with only a console error.
+    The discarded result is cached, so the filter's preview stays
+    empty for the rest of the session.
   - Reactivity is registered only by queries made through the
     ComputeContext (GetAvatarRoots, GetComponent(s)InChildren,
     Observe). A lookup done with a plain Unity API inside
@@ -147,3 +149,14 @@ avatar effects in the editor without a build:
   compared values: give the data exact value equality and a deep
   Clone(), or an edit that leaves the compared value equal
   registers as no change and the preview goes stale.
+- Observation of a Unity Object through the ComputeContext fires
+  only for changes recorded in the Undo system; a change that is
+  not recorded does not invalidate. A filter whose node clones
+  from source assets therefore observes every input of the
+  clone — the target renderers and the source material in each
+  of their slots, not only its own component and the assets it
+  generated — or an edit to a source material, or a material
+  swapped into a slot, leaves the stale clone in place. Where a
+  change can reach a source without an observed event, key the
+  clone on a fingerprint of its inputs: the source's identity
+  and a snapshot of its serialized properties.

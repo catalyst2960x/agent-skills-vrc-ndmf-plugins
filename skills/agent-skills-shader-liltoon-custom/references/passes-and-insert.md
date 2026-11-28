@@ -16,6 +16,9 @@ Unity functions or variables go in `custom_insert.hlsl`. If a specific
 pass errors on them, `#undef` the offending macro in that pass and
 redeclare what the pass needs.
 
+A worked fragment evaluation for the insert channel, carrying the
+compiled-size patterns in code form, is Templates (compiled-size).
+
 ## Per-pass defines
 
 Branch with `#if defined(LIL_PASS_...)` in either channel. The

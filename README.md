@@ -89,6 +89,7 @@ inspector derived from `lilToonInspector`, and VPM distribution.
 | **Platform support** | What lilToon cannot do on Quest, Android and mobile, with the workarounds |
 | **Distribution** | VPM packaging, the lilToon dependency range, the license duty for template-derived files |
 | **Procedures** | P-01 to P-12: verifying the target version's surface, generating, writing hooks and properties, the compile check, and distribution |
+| **Templates** | 2 worked samples: a derived custom inspector, and the compiled-size patterns for the insert file |
 
 ## Scope
 

@@ -26,6 +26,17 @@ The worked example from the official documentation:
 [NoScaleOffset] _CustomVertexWaveMask       ("Vertex Wave Mask", 2D) = "white" {}
 ```
 
+## Scope of the custom properties
+
+A custom shader's Custom Properties section operates only on properties
+the custom shader itself declares; the custom side does not read or drive
+stock lilToon properties. When a feature needs state that also exists as
+a stock property (for example stencil state for an added pass), declare a
+dedicated custom property for it and consume it inside the custom shader
+or pass. When a feature needs no state of its own and stock behaviour is
+exactly what is wanted, declare nothing and let the stock mechanism act
+alone.
+
 ## lil property attributes
 
 Attributes are `MaterialPropertyDrawer` subclasses in the lilToon editor;
