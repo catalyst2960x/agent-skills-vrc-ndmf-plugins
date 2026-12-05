@@ -158,7 +158,8 @@ label resolution. A property row drawn with
 swaps its label to the property's name, checking `Event.current.alt`
 internally; labels resolved through
 `lilLanguageManager.GetDisplayName(MaterialProperty)` or
-`GetDisplayLabel` swap the same way.
+`GetDisplayLabel` swap the same way. Rows drawn by lilToon's own
+property drawers (`lilToonPropertyDrawer`) switch the same way.
 
 Text taken from `GetLoc` and drawn directly does not swap. A custom
 section's heading (the Foldout label) and a feature checkbox whose
