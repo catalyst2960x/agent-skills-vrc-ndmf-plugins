@@ -1,6 +1,6 @@
 ---
 name: agent-skills-shader-liltoon-custom
-description: "Creating custom shaders based on lilToon with its official template system: .lilcontainer generation, .lilblock properties and shader data, HLSL insertion macros for uniforms, vertex inputs and interpolators, vertex and fragment hooks (BEFORE_/OVERRIDE_), pass-specific code, variant trimming, a custom inspector derived from lilToonInspector, and VPM distribution. Covers lilToon 2.4.* on Unity 2022 LTS."
+description: "Use when creating a custom shader based on lilToon with its official template system: .lilcontainer generation, .lilblock properties, HLSL insertion macros, vertex and fragment hooks (BEFORE_/OVERRIDE_), variant trimming, a custom inspector, and VPM distribution."
 ---
 
 # lilToon Custom Shaders

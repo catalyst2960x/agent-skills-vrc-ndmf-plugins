@@ -30,9 +30,12 @@ where it adds to that behaviour.
   Generation, Merging).
 - Additive is always additive blending. Its first
   layer's Avatar Mask is ignored.
-- Action is blended to weight 0 by default: blend it up
-  with the Playable Layer Control behaviour before the
-  action, and back to 0 afterwards.
+- Action is for bone animation that overrides all other
+  layers, a full override of the character, transform
+  animation only. It is blended to zero by default: blend
+  it up with the Playable Layer Control behaviour before
+  the action, and back to zero afterwards. FX is applied
+  after Action.
 - Three further slots sit beside the playable layers:
   T-Pose, IK Pose, and Sitting. Their facts are with the
   topics that use them (VRChat Avatar Platform: IK,

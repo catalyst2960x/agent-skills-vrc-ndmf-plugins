@@ -1,6 +1,6 @@
 ---
 name: agent-skills-vrc-ndmf-unit-tests
-description: "Unit testing VRChat avatar plugins built with NDMF (Non-Destructive Modular Framework) and Modular Avatar (MA): NUnit editor tests that assert on generated animator controllers, parameters, and build reports, with a test base, representative cases, and a case catalogue."
+description: "Use when writing NUnit editor tests for a VRChat avatar plugin built with NDMF (Non-Destructive Modular Framework) and Modular Avatar (MA): assertions on generated animator controllers, parameters and build reports, with a test base and case catalogue."
 ---
 
 # NDMF Plugin Unit Tests
