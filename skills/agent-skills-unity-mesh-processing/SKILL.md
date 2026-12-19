@@ -5,10 +5,9 @@ description: "Mesh processing for Unity Editor tools and build-time plugins. Use
 
 # Unity Mesh Processing
 
-Scope: Unity 2022 LTS, Built-in Render Pipeline, editor tools and NDMF
-build-time processing for VRChat avatars. Nothing here is a runtime
-technique; everything runs in the Editor, on meshes, before or during a
-build.
+Scope: Unity Editor tools and build-time processing on meshes.
+Nothing here is a runtime technique; everything runs in the Editor,
+before or during a build.
 
 Each reference file covers one feature in the same form: the problem the
 feature solves, the implementation method, sample code, merits and
