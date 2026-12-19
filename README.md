@@ -2,7 +2,8 @@
 
 A collection of agent skills for VRChat avatar work: building
 plugins on NDMF (Non-Destructive Modular Framework), unit testing
-them, and creating custom shaders based on lilToon. Each skill is
+them, mesh processing for Editor tools and build-time plugins, and
+creating custom shaders based on lilToon. Each skill is
 instructions, procedures, and references that an AI coding
 assistant loads before designing or writing the code.
 
@@ -21,7 +22,7 @@ npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins
 Pin a release by appending its tag:
 
 ```bash
-npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.5.3
+npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.6.0
 ```
 
 As a Claude Code plugin:
@@ -71,6 +72,15 @@ build reports.
 | **Failure triage** | Reading a failing case: base first, then the pass and pipeline bisection, then product against dependency |
 | **Runtime verification** | The companion method that verifies runtime behaviour in Av3Emulator, kept separate from the EditMode suite |
 | **Templates** | 17 worked samples, one per case area, with document-local stand-ins whose contracts are stated |
+
+### agent-skills-unity-mesh-processing
+
+Mesh processing for Unity Editor tools and build-time plugins:
+deformation, subdivision, decimation, skin weight transfer,
+BlendShape editing, surface fitting, penetration correction, and
+geometric search on Unity meshes. One reference file per feature:
+the problem it solves, the implementation method with sample code,
+merits and demerits, and NEVER rules.
 
 ### agent-skills-shader-liltoon-custom
 

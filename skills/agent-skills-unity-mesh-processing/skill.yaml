@@ -1,0 +1,5 @@
+name: agent-skills-unity-mesh-processing
+title: Unity Mesh Processing
+description: Mesh processing for Unity Editor tools and build-time plugins. Use when implementing or reviewing mesh deformation, subdivision, decimation, skin weight transfer, BlendShape editing, surface fitting, penetration correction, or geometric search on Unity meshes.
+category: Creation
+include_in_prompt: false
