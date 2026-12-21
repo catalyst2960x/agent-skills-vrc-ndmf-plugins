@@ -19,7 +19,7 @@ The plugin under test follows the same two dependency cases as
 the plugin development skill — NDMF only, or NDMF + Modular
 Avatar — and the test assembly references what the plugin
 references. Dependency versions: NDMF 1.15.*, Modular Avatar
-1.19.*.
+1.20.*.
 
 This skill is the companion to the NDMF plugin development
 skill: that skill owns how the output is generated, this one

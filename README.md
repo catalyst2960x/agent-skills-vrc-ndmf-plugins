@@ -105,7 +105,7 @@ inspector derived from `lilToonInspector`, and VPM distribution.
 
 - Unity 2022 LTS, VRChat Avatars SDK (SDK3A), editor-only plugins
   and lilToon-based custom shaders.
-- Facts are anchored to NDMF 1.15.* and Modular Avatar 1.19.* for
+- Facts are anchored to NDMF 1.15.* and Modular Avatar 1.20.* for
   the plugin skills, and to lilToon 2.4.* for the shader skill.
 - Exactly two dependency cases are covered for plugins: (1) NDMF
   only, and (2) NDMF + Modular Avatar.
