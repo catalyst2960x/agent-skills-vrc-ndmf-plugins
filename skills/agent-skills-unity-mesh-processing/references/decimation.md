@@ -24,8 +24,10 @@ Edge-collapse simplification with quadric error metrics (QEM):
    non-manifold structure) and a normal-flip guard (a face whose normal
    turns past a dot threshold rejects the collapse).
 5. Attributes at the collapse point are interpolated like positions:
-   normals, tangents, colours, UV0–7, bone weights (top four,
-   renormalized), and every BlendShape's deltas.
+   normals, tangents, colours (including colors32), UV0–7 by
+   channel dimension, bone weights (influences beyond four kept
+   where the mesh carries them, renormalized), and every
+   BlendShape's deltas.
 6. Stop at a target count or an error ceiling.
 
 Feature terms beyond the base algorithm: UV (or other attributes)

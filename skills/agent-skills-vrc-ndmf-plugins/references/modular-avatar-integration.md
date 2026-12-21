@@ -35,9 +35,11 @@ What a complete code-driven emission sets, per component type:
   parameters).
 - ModularAvatarMergeAnimator: the generated controller, the target layer
   type, the path mode, and the write-defaults matching flag.
-- ModularAvatarMenuItem: a complete Control (name, icon, control type
-  — toggle, button, radial, and the other SDK menu control types —
-  parameter, value, and the sub-parameters a puppet binds), the
+- ModularAvatarMenuItem: set the fields of its PortableControl
+  (name, icon, control type — toggle, button, radial, and the other
+  SDK menu control types — parameter, value, and the sub-parameters
+  a puppet binds); do not construct a PortableMenuControl, which is
+  not the type this component takes. The
   MenuSource (child items, a menu asset, or another object's
   children), the label (empty is meaningful: Writing menus), and the
   automatic-creation flags isSynced, isSaved, isDefault, and
@@ -56,6 +58,20 @@ ParameterInfo (Parameters) for parameters, and the components
 themselves for configuration. MA renames and reorganizes during its own
 passes; anything read after MA has run must be resolved through the
 BuildContext/ObjectRegistry, not through references captured earlier.
+
+Bone correspondence across Modular Avatar: bone composition differs
+before MA runs and after MA Bake. Match in this order: identical
+Transform; hierarchy path from rootBone; trailing hierarchy
+including the parent bone name, with any `$` suffix removed from
+bone names; name alone only when unique on both sides. A clothing
+bone that is the identical Transform of a body bone is never
+matched to a different body bone.
+
+Mesh-changing pass order: whether a later pass must see the
+subdivided mesh decides the order. A subdivider runs before
+Modular Avatar and BlendShape transfer so later passes see the
+refined mesh; a shape generator that reads the merged armature
+runs after Modular Avatar.
 
 ## Reactive Components
 

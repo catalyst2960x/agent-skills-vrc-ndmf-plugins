@@ -25,14 +25,24 @@ with field recomputation:
    Triangle patterns by split-edge count: one split edge → 2 triangles,
    two → 3, three → 4 with a medial triangle.
 4. Interpolate every attribute at each midpoint: position, normal,
-   tangent xyz with the w sign, colour, UV0–7 by channel dimension,
-   bone weights merged to the top four and renormalized, bindposes
-   copied. Existing BlendShapes are carried by averaging the endpoints'
-   delta vertices, delta normals, and delta tangents.
+   tangent xyz with the w sign, colour (including colors32), UV0–7
+   by channel dimension (including 1-dimensional channels), bone
+   weights, bindposes copied. Bone influences beyond four are kept
+   where the mesh carries them; truncating to the top four is a
+   stated decision, never a silent default. Non-triangle submeshes
+   are carried through unchanged. Existing BlendShapes are carried
+   by averaging the endpoints' delta vertices, delta normals, and
+   delta tangents.
+   Coincident seam vertices share one split decision: an edge at a
+   seam splits on both sides or neither, its midpoint is the linear
+   midpoint, and relaxation never moves a seam midpoint. In a
+   two-split-edge triangle, the diagonal chosen is the shorter one.
 5. Recompute the field on the subdivided mesh and repeat, up to a level
-   cap. A result past a vertex-count cap (an absolute cap and a
-   multiple of the source count, the smaller of the two) is rejected
-   and the original topology is kept.
+   cap. Estimate the resulting vertex and triangle counts before
+   generating; a result past a vertex-count cap (an absolute cap and
+   a multiple of the source count, the smaller of the two) is
+   rejected and the original topology is kept. Hitting the cap is a
+   stated outcome, never processed in silence.
 
 Interpolated field values at new vertices are never used as the field:
 they lie on the old linear interpolation, which is exactly the error
