@@ -5,15 +5,28 @@
 A plugin whose output has runtime behaviour an editor test
 cannot observe — a state machine that must actually run, a
 behaviour that fires on state entry — carries a small
-PlayMode layer over the editor cases: the built structure
-enters play mode, a parameter is driven, and the running
-animator's state is asserted. What only the VRChat client
-shows (synchronization, remote appearance) stays outside
-every test; this layer covers the local runtime only.
+PlayMode final check over the editor cases: the built
+structure enters play mode, a parameter is driven, and the
+running animator's state is asserted. What only the VRChat
+client shows (synchronization, remote appearance) stays
+outside every test; this check covers the local runtime
+only, and it is not part of the suite's completion
+condition (PLAT-03).
 
-The samples run against a document-local stand-in,
-`EntryRecorder`, a state machine behaviour that records the
-name of each state it enters into a static list. The test
+The controller under test is the product's built output: the
+fixture avatar is built through the manual build entry
+before PlayMode, and the built avatar's FX controller is
+what runs. A hand-built controller verifies the fixture, not
+the product, and detects no product defect. The samples run
+against a document-local stand-in, `EntryRecorder`, a state
+machine behaviour the product's generated state carries,
+recording the name of each state it enters into a static
+list; BuildTwoStateController stands in for the built
+controller's shape only, so the skeleton as written verifies
+the driving form, not the product. A case that counts as the
+final check replaces that stand-in with the built avatar's
+FX controller; left as a hand-built controller, it detects
+no product defect and is not PLAT-03. The test
 assembly for PlayMode tests references the same assemblies
 as the editor tests and runs under the PlayMode test
 runner; the cases carry no test base, because the avatar is

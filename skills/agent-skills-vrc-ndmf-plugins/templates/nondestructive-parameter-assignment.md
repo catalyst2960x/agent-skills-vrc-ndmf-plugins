@@ -32,6 +32,12 @@ a build pass applies it to the build copy only.
   Contact Receivers of the same generated type is not a conflict,
   because the platform merges same-name, same-type receivers.
 
+The `VRCSDK_3_10_3_OR_NEWER` symbol is not predefined: the
+Editor asmdef defines it in versionDefines against the VRChat
+SDK package (`com.vrchat.avatars`, version expression
+`[3.10.3,)`). Without that entry the Raycast branch is
+compiled out and Raycast parameters are silently missing.
+
 ## Skeleton
 
 ```csharp
@@ -58,7 +64,14 @@ void ApplyAssignments(BuildContext ctx)
         foreach (var assignment in component.ParameterAssignments ?? new ParameterAssignment[0])
         {
             if (assignment == null || assignment.Component == null || string.IsNullOrEmpty(assignment.Name))
+            {
+                // A malformed assignment is a defect in the
+                // recorded data, reported like every other
+                // failure here; skipping it silently would make
+                // the assignment vanish without a trace.
+                Warn(component, "A parameter assignment is incomplete (target or name unset) and is skipped");
                 continue;
+            }
             var target = assignment.Component;
             if (target.transform != root && !target.transform.IsChildOf(root))
             {
@@ -71,17 +84,25 @@ void ApplyAssignments(BuildContext ctx)
                     Warn(component, "Conflicting parameter assignments for " + target.gameObject.name + "; the first one applies");
                 continue;
             }
+            // The first assignment claims the target whether or
+            // not it then applies: recording the claim only on
+            // success would let a second assignment apply after
+            // the first was skipped, and first-wins would not
+            // hold.
+            applied[target] = assignment.Name;
             var conflict = ParameterNameLedger.FindConflict(target, assignment.Name, taken);
             if (conflict != null)
             {
                 Warn(component, "Parameter name already in use: " + conflict + "; the assignment for " + target.gameObject.name + " is skipped");
                 continue;
             }
-            if (ApplyAssignment(target, assignment.Name))
+            if (!ApplyAssignment(target, assignment.Name))
             {
-                applied[target] = assignment.Name;
-                ParameterNameLedger.AddEntries(taken, target, assignment.Name);
+                Warn(component, "Parameter assignment skipped for " + target.gameObject.name
+                    + ": the target's parameter field is already set, or the target type takes no assignment");
+                continue;
             }
+            ParameterNameLedger.AddEntries(taken, target, assignment.Name);
         }
     }
 }

@@ -36,8 +36,12 @@ value type, not once per item kind.
 // Discrete values use StepCurve with the same signature.
 public AnimationCurve RampCurve(bool toActive, float seconds, ToggleValue value)
 {
-    var startRate = toActive ? value.OffsetRate : 1f - value.OffsetRate - value.DurationRate;
-    var endRate = startRate + value.DurationRate;
+    // Rates are clamped into the transition: an offset plus a
+    // duration past 1 would place keyframes beyond the clip.
+    var offset = Mathf.Clamp01(value.OffsetRate);
+    var duration = Mathf.Clamp(value.DurationRate, 0f, 1f - offset);
+    var startRate = toActive ? offset : 1f - offset - duration;
+    var endRate = startRate + duration;
     var from = toActive ? value.Inactive : value.Active;
     var to = toActive ? value.Active : value.Inactive;
     return new AnimationCurve(
@@ -47,7 +51,8 @@ public AnimationCurve RampCurve(bool toActive, float seconds, ToggleValue value)
 
 public AnimationCurve StepCurve(bool toActive, float seconds, ToggleValue value)
 {
-    var at = seconds * (toActive ? value.OffsetRate : 1f - value.OffsetRate);
+    var at = seconds * Mathf.Clamp01(
+        toActive ? value.OffsetRate : 1f - value.OffsetRate);
     var from = toActive ? value.Inactive : value.Active;
     var to = toActive ? value.Active : value.Inactive;
     return new AnimationCurve(

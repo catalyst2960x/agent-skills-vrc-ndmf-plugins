@@ -62,7 +62,12 @@ public static IReadOnlyList<MemberEntry> MembersOf(Type componentType)
 {
     var members = new List<MemberEntry>();
     if (HasEnabledProperty(componentType))
-        members.Add(new MemberEntry { BindingName = "m_Enabled" });
+        members.Add(new MemberEntry
+        {
+            Handle = componentType.GetProperty("enabled"),
+            BindingName = "m_Enabled",
+            Label = "Enabled",
+        });
     if (Registry.TryGetValue(componentType, out var registered))
         members.AddRange(registered);
     return members;
@@ -70,7 +75,9 @@ public static IReadOnlyList<MemberEntry> MembersOf(Type componentType)
 
 public static IEnumerable<Type> OfferedComponentTypes(GameObject target) =>
     target.GetComponents<Component>()
+        .Where(c => c != null) // a missing script yields null
         .Select(c => c.GetType())
+        .Distinct()
         .Where(t => AvatarWhitelist.Contains(t));
 ```
 

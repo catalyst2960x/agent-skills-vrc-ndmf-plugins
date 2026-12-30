@@ -15,6 +15,17 @@ The samples run against the test base and the schematic
 `NDMFComponent`, generating one FX layer per component with
 a constant `m_IsActive` curve on its target.
 
+ORD-06 (ordering and interoperation) is asserted by its
+observable consequence, not by the layer's presence alone:
+the generated layer landing in the built FX shows generation
+ran, not that it ran in the declared order. The coded form
+pairs it with a restructuring the order protects against —
+the armature merge of ORD-03, or an Avatar Optimizer build —
+so a pass ordered after the restructuring fails the case;
+where the plugin declares ordering against both Modular
+Avatar and Avatar Optimizer, each declared constraint gets
+such a fixture, because one fixture cannot show both.
+
 Two cases in this area are stated, not coded: ORD-02 (ordering and interoperation),
 survival through an Avatar Optimizer build. Its fixture is
 the Avatar Optimizer package itself, which the adopting

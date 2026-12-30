@@ -34,6 +34,8 @@ transition per option, independent of which state is current.
 AnimatorController BuildChooseController(string name, string parameter,
     IReadOnlyList<IReadOnlyList<ItemValue>> options, float seconds)
 {
+    if (options.Count == 0)
+        throw new ArgumentException("a Choose layer needs at least one option", nameof(options));
     var controller = new AnimatorController();
     controller.AddParameter(parameter, AnimatorControllerParameterType.Int);
     controller.AddLayer(name);

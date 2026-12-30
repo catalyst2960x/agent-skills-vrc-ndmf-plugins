@@ -38,7 +38,7 @@ where it adds to that behaviour.
   after Action.
 - Three further slots sit beside the playable layers:
   T-Pose, IK Pose, and Sitting. Their facts are with the
-  topics that use them (VRChat Avatar Platform: IK,
+  topics that use them (VRChat Avatar Platform: Built-in Animator Parameters,
   Stations).
 
 ## Avatar Masks

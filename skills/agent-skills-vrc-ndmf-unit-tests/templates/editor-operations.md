@@ -76,13 +76,16 @@ public class EditorOperationTests : PluginTestBase
         Assert.AreEqual(afterFirst, afterSecond);
     }
 
-    // EDIT-03: inference picks the designed candidate (first in hierarchy order), not a later partial match.
+    // EDIT-03: inference picks the designed candidate — an exact
+    // match over a partial one, and the first in hierarchy order
+    // among several exact matches.
     [Test]
     public void InferenceDecidesConfusableInputByRule()
     {
         var root = CreateMinimalAvatar();
-        var first = CreateChild(root, "Target");
         CreateChild(root, "TargetExtra");
+        var first = CreateChild(root, "Target");
+        CreateChild(CreateChild(root, "Nested"), "Target");
         var component = CreateChild(root, "Toggle").AddComponent<NDMFComponent>();
 
         SetupOperation.AssignTarget(component);

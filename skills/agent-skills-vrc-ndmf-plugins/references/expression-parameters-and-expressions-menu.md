@@ -10,19 +10,20 @@ Facts are those of the SDK types and the pinned framework versions
 - **Build time: ParameterInfo is the only complete view** (Parameters).
   Parameters declared only in a ModularAvatarParameters component are
   visible through it in Generating, so a plugin can validate conditions
-  against them before MA itself runs.
-- **Supplying parameters before they exist.** A component whose parameters
-  are only created during generation is invisible to validation — its own
-  and other plugins' — unless it also supplies them ahead of time. NDMF's
+  against them before Modular Avatar (MA) itself runs.
+- **Supplying parameters before they exist.** A component whose
+  parameters are only created during generation is invisible to
+  validation — its own and other plugins' — unless it also supplies
+  them ahead of time. Non-Destructive Modular Framework (NDMF)'s
   mechanism for that is a parameter provider: a class marked
   `[ParameterProviderFor(typeof(TheComponent))]` implementing
   `IParameterProvider` (both in `nadena.dev.ndmf`), whose
-  GetSuppliedParameters returns one ProvidedParameter per parameter (name,
-  the Animator parameter namespace, the component instance, the plugin
-  instance, and the animator parameter type). Menu and toggle generators
-  use exactly this so their not-yet-generated parameters can be validated
-  and referenced in Generating like any other parameter. If a product's
-  component introduces parameters, give it a provider.
+  GetSuppliedParameters returns one ProvidedParameter per parameter,
+  carrying the full declaration (Parameters, Declaring parameters).
+  Menu and toggle generators use exactly this so their
+  not-yet-generated parameters can be validated and referenced in
+  Generating like any other parameter. If a product's component
+  introduces parameters, give it a provider.
 - **Edit time: the descriptor's assets.** Tools that inspect or migrate an
   avatar outside a build read `expressionParameters` and `expressionsMenu`
   from the VRCAvatarDescriptor (VRChatAvatarDescriptor() on the build
@@ -35,40 +36,55 @@ Facts are those of the SDK types and the pinned framework versions
 
 - **Dependency case 2: declare with ModularAvatarParameters.** Each entry
   is a ParameterConfig. Its syncType is the synced value type —
-  NotSynced, Int, Float, or Bool — and a NotSynced entry is not
-  registered in the Expression Parameters at all. Three entry kinds
-  matter to a generator: a normal entry; an Animator Only entry
-  (internalParameter), which is renamed like the others but never
-  registered, for work parameters; and a Prefix entry (isPrefix), where
-  one entry configures the whole family of parameters a PhysBone or a
-  Raycast generates from that prefix, and is likewise not registered.
+  NotSynced, Int, Float, or Bool — and a NotSynced entry (Animator
+  Only) is not registered in the Expression Parameters at all.
+  internalParameter is a separate flag: it marks the parameter for
+  automatic renaming, and an internal Int entry is still registered
+  and still spends synced bits. A Prefix entry (isPrefix) configures
+  the whole family of parameters a PhysBone or a Raycast generates
+  from that prefix, and is itself not registered.
 - **Entry settings beyond the basics.** A synced Int or Float costs its
-  bitWidth in network bits (2 to 8, default 8), and its representation
-  (Unsigned or Signed) fixes how the value maps onto that width; a
-  custom lerp duration is what smooths a synced value — smoothing is a
-  setting on the entry, not a sync type. A default value counts only
-  when set explicitly: an entry without one inherits the Expression
-  Parameters asset's value, or zero. Override Animator Defaults
-  replaces the defaults inside animator controllers with the declared
-  one (always applied for an Animator Only entry that has a default).
+  bitWidth in network bits (2 to 8; the sentinel 0 means the
+  default 8, and any other out-of-range value is clamped into
+  2..8), and its representation (Default, Unsigned, or Signed;
+  Default resolves to Signed for Float and Unsigned for Int)
+  fixes how the value maps onto that width. These fields, and
+  the custom lerp duration that smooths a synced value
+  (useCustomLerpDuration gates it; a duration set without the
+  flag does nothing), take effect only where the VRChat SDK
+  3.10.6-or-later defines are active on MA's writing side; on
+  an older SDK the entry's width, representation, and lerp
+  settings are silently inert and the parameter registers at
+  full width. A default value counts when hasExplicitDefaultValue is
+  set — the form that makes an explicit default of 0 count —
+  or when defaultValue is non-zero; an entry with neither
+  inherits the Expression Parameters asset's value, or zero.
+  Override Animator Defaults replaces the defaults inside
+  animator controllers with the declared one; it is not a
+  public field a generator sets, and it is always applied for
+  an Animator Only entry that has a default, internalParameter or not.
   A localOnly entry is registered like a normal entry but with
   network sync off: the parameter exists on every client, its value
   stays per-client, and it costs no network bits — the setting for
   work parameters other players never read.
-- **Entry settings bind only where the entry creates the
-  parameter.** A ParameterConfig's saved and synced settings take
-  effect when the named parameter does not exist and is generated
-  from the entry. A parameter a component supplies — a PhysBone's
-  family, configured through a Prefix entry — is registered by its
-  supplier, and there is no author-facing saved or synced setting
-  for it.
+- **Entry settings also bind existing parameters, in one
+  direction.** A ParameterConfig's saved and synced settings
+  apply to a parameter that already exists as well as one the
+  entry creates, but only toward enabling: an entry can turn
+  saved or network sync on, not off, and its bitWidth,
+  representation, and lerp settings overwrite the existing
+  registration's.
 - **A parameter generated for a menu item follows the assigner.**
-  Where a menu item references a parameter no component declares,
-  the parameter assigner registers it as an Expression Parameter.
-  Its network sync follows localOnly (networkSynced = !localOnly);
-  a not-synced form cannot be held for it. The assigner infers
-  its type from the item: a Choose with two options generates a
-  Bool, a Choose with three an Int.
+  Where a menu item references a parameter no component declares, the
+  parameter assigner registers it as an Expression Parameter. Its
+  networkSynced and saved follow the OR of the referencing items'
+  isSynced and isSaved flags; localOnly plays no part. Only the item's
+  main parameter is created this way; a puppet control's
+  sub-parameters are not. The assigner infers its type from the values
+  the items write: values that are only 0 and 1 generate a Bool, wider
+  non-negative integer values an Int, and a negative or non-integer
+  value a Float — so one item writing -1 or 0.5 makes the shared
+  parameter Float for every item.
 - **Renaming is scoped.** remapTo renames the parameter for everything
   outside the Parameters component's own subtree; references inside the
   subtree keep the original name. Parameters components nest, each
@@ -143,19 +159,23 @@ Two routes, both consumed by MA at build time:
 
 - What a MenuItem carries: a complete VRCExpressionsMenu.Control (the
   item's Control field — name, icon, type, parameter, value,
-  sub-parameters, labels), a MenuSource — a referenced menu asset, the
-  item's child items, or another GameObject whose children form the
-  submenu — and a label: an empty label means the GameObject's name
-  becomes the menu label, which is why the hierarchy route names its
-  GameObjects for the menu. A ModularAvatarMenuGroup instead pulls
-  every item under a target object into the menu at the group's
+  sub-parameters, labels), a MenuSource of the enum type SubmenuSource
+  — MenuAsset for the referenced menu asset in Control.subMenu, or
+  Children for the item's child items, taken from
+  menuSource_otherObjectChildren when that separate field names
+  another GameObject — and a label: the display name is the label when
+  it is non-empty, and the GameObject's name when it is empty,
+  overriding Control.name either way. A ModularAvatarMenuGroup instead
+  pulls every item under a target object into the menu at the group's
   position.
 - **Automatic parameter creation.** A MenuItem whose parameter is
   declared nowhere gets that parameter created by MA. The item's flags
   then configure the created parameter: isSynced (default true) and
   isSaved (default true); isDefault marks which item's value is the
-  parameter's default when several items share one parameter (the last
-  in hierarchy order wins); and automaticValue allocates values
+  parameter's default when several items share one parameter (the
+  first isDefault item without automaticValue in hierarchy order wins,
+  and a declared non-zero default takes precedence — Modular Avatar
+  Integration, consumer rules); and automaticValue allocates values
   sequentially in hierarchy order — the standard way to build a group
   of toggles over one Int parameter. A generator that relies on
   automatic creation must set these flags deliberately; declaring the
@@ -193,10 +213,12 @@ component:
   MenuItem hierarchy as child GameObjects of that GameObject. The
   placement is load-bearing twice over: it puts the component and its
   items inside the Parameters component's rename scope (Writing
-  parameters); and MA collects MenuItems from anywhere on the avatar,
-  so nesting under the component is what keeps the product's items
-  grouped, ordered, and editable as one unit (nesting under a SubMenu
-  item forms the submenu).
+  parameters); and nesting under the component is what keeps the
+  product's items grouped, ordered, and editable as one unit
+  (nesting under a SubMenu item forms the submenu). MenuItems are
+  collected only where a ModularAvatarMenuInstaller reaches them:
+  an item hierarchy with no installer above it is never visited,
+  and a disabled installer does not collect its items.
 - The parameters the items bind are the ones the same emission
   declares. Relying on the items' automatic parameter creation
   instead leaves the created parameters' sync and saved settings to

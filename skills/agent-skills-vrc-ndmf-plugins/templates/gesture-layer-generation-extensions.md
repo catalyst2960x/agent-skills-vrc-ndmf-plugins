@@ -152,7 +152,7 @@ static void AddGestureStates(AnimatorStateMachine sm, GestureHandClipsExt clips,
     Enter(idle, 0);
 
     Enter(S("Fist" + suffix,
-        SynthesizeRamp(clips.FistRampStart, clips.FistRampEnd, fistRampSeconds), weightParameter), 1);
+        SynthesizeMotionRamp(clips.FistRampStart, clips.FistRampEnd, fistRampSeconds), weightParameter), 1);
     Enter(S("HandOpen" + suffix, clips.HandOpen, weightParameter), 2);
     Enter(S("FingerPoint" + suffix, clips.FingerPoint, weightParameter), 3);
 
@@ -188,7 +188,7 @@ static void AddLockState(AnimatorStateMachine sm, GestureSetExt source)
 // sampled at its first frame, the end motion at its last frame.
 // Bindings come from the end motion; a binding the start motion
 // lacks starts from the end motion's first-frame value.
-static AnimationClip SynthesizeRamp(AnimationClip startMotion, AnimationClip endMotion, float seconds)
+static AnimationClip SynthesizeMotionRamp(AnimationClip startMotion, AnimationClip endMotion, float seconds)
 {
     var ramp = new AnimationClip { name = endMotion.name + " Ramp" };
     foreach (var binding in AnimationUtility.GetCurveBindings(endMotion))

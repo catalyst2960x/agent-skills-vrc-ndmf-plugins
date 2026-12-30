@@ -51,9 +51,31 @@ public class HierarchyRestructuringTests : PluginTestBase
         var second = CreateChild(acyclic, "B");
         first.AddComponent<NDMFChainComponent>().Next = second;
 
-        Build(acyclic, out var acyclicErrors);
+        var builtAcyclic = Build(acyclic, out var acyclicErrors);
 
         Assert.IsFalse(acyclicErrors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
+        // The non-cyclic side merges: the chain's target is
+        // absorbed into its anchor, not merely left standing.
+        Assert.NotNull(builtAcyclic.transform.Find("A"));
+        Assert.IsNull(builtAcyclic.transform.Find("B"));
+
+        // Indirect and cross-feature cycles: A -> B -> C -> A,
+        // and a cycle that passes through a second feature's
+        // reference, are detected the same way.
+        var indirect = CreateMinimalAvatar();
+        var ia = CreateChild(indirect, "A");
+        var ib = CreateChild(indirect, "B");
+        var ic = CreateChild(indirect, "C");
+        ia.AddComponent<NDMFChainComponent>().Next = ib;
+        ib.AddComponent<NDMFChainComponent>().Next = ic;
+        ic.AddComponent<NDMFChainComponent>().Next = ia;
+
+        var builtIndirect = Build(indirect, out var indirectErrors);
+
+        Assert.IsTrue(indirectErrors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
+        Assert.NotNull(builtIndirect.transform.Find("A"));
+        Assert.NotNull(builtIndirect.transform.Find("B"));
+        Assert.NotNull(builtIndirect.transform.Find("C"));
     }
 
     // HIER-02: a chain whose last link does not match is not merged at all.

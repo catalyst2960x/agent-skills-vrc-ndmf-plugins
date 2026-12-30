@@ -84,6 +84,7 @@ public class MenuGenerationTests : PluginTestBase
         Assert.AreEqual(1, installed.Length);
         Assert.AreEqual(VRCExpressionsMenu.Control.ControlType.Toggle, installed[0].type);
         Assert.AreEqual("NDMFComponent/Active", installed[0].parameter.name);
+        Assert.AreEqual(1f, installed[0].value);
 
         var withoutInstaller = CreateMinimalAvatar();
         CreateChild(withoutInstaller, "Menu").AddComponent<NDMFMenuComponent>().Target =
@@ -92,7 +93,9 @@ public class MenuGenerationTests : PluginTestBase
         var own = AllControls(BuiltMenu(Build(withoutInstaller, out _)))
             .Where(c => c.name == "Target").ToArray();
         Assert.AreEqual(1, own.Length);
+        Assert.AreEqual(VRCExpressionsMenu.Control.ControlType.Toggle, own[0].type);
         Assert.AreEqual("NDMFComponent/Active", own[0].parameter.name);
+        Assert.AreEqual(1f, own[0].value);
     }
 
     // MENU-02: an installation cycle terminates; the control is installed once, at the chain's first group.
@@ -149,8 +152,12 @@ public class MenuGenerationTests : PluginTestBase
         var children = parent.subMenu.controls;
         Assert.AreEqual(2, children.Count);
         Assert.AreEqual("First", children[0].name);
+        Assert.AreEqual(VRCExpressionsMenu.Control.ControlType.Toggle, children[0].type);
+        Assert.AreEqual("NDMFComponent/Active", children[0].parameter.name);
         Assert.AreEqual(1f, children[0].value);
         Assert.AreEqual("Second", children[1].name);
+        Assert.AreEqual(VRCExpressionsMenu.Control.ControlType.Toggle, children[1].type);
+        Assert.AreEqual("NDMFComponent/Active", children[1].parameter.name);
         Assert.AreEqual(2f, children[1].value);
     }
 
@@ -163,11 +170,16 @@ public class MenuGenerationTests : PluginTestBase
         menu.Target = CreateChild(root, "Target");
         menu.Group = CreateChild(root, "Group");
 
-        var groupControl = AllControls(BuiltMenu(Build(root, out _)))
+        var builtMenu = BuiltMenu(Build(root, out _));
+        var groupControl = AllControls(builtMenu)
             .Single(c => c.type == VRCExpressionsMenu.Control.ControlType.SubMenu
                          && c.name == "Group");
         var landed = groupControl.subMenu.controls.Where(c => c.name == "Target").ToArray();
         Assert.AreEqual(1, landed.Length);
+        Assert.AreEqual(VRCExpressionsMenu.Control.ControlType.Toggle, landed[0].type);
+        Assert.AreEqual("NDMFComponent/Active", landed[0].parameter.name);
+        // And it is under the group, not also at the root.
+        Assert.IsFalse(builtMenu.controls.Any(c => c.name == "Target"));
     }
 }
 ```

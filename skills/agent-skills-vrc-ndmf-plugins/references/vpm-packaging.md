@@ -1,4 +1,4 @@
-# VPM Packaging Reference
+# VRChat Package Manager (VPM) Packaging Reference
 
 What a plugin package must satisfy to be installed and managed as a
 VRChat Package Manager (VPM) package through the VRChat Creator
@@ -88,7 +88,7 @@ Source: https://vcc.docs.vrchat.com/vpm/templates
   >=3.5.0 <3.6.0. The package must then be retested and re-released
   when the SDK moves to a new Breaking version.
 - Set every framework dependency's lower bound from the APIs the
-  package actually calls: for NDMF, the version floors in Framework;
+  package actually calls: for Non-Destructive Modular Framework (NDMF), the version floors in Framework;
   for Modular Avatar, the release that introduced each feature used.
   A bound below the floor of a used API admits versions in which the
   package does not compile.

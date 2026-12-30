@@ -1,4 +1,4 @@
-# NDMF Plugin Unit Tests Cheatsheet
+# Non-Destructive Modular Framework (NDMF) Plugin Unit Tests Cheatsheet
 
 Quick reference. This file is the canonical home of two things:
 the test base surface, and the case category map. Everything
@@ -54,13 +54,15 @@ item and does not reopen the case.
 - [ ] The full suite passes with the case included (T-10)
 
 The severity assertion idiom: after a build, the expected
-report is found by severity, and Error is absent — the
-absent-Error check comes first, with the summary as its
-message, separating a pass that threw from a designed skip
-before any output assertion runs.
+report is found by severity, and Error and InternalError are
+absent — CaptureErrors converts an exception thrown by a pass
+into an InternalError report, so checking Error alone lets a
+throwing pass pass. The absent check comes first, with the
+summary as its message, separating a pass that threw from a
+designed skip before any output assertion runs.
 
 ```csharp
-Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error), ReportSummary(errors));
+Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError), ReportSummary(errors));
 Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.Information), ReportSummary(errors));
 ```
 
@@ -73,7 +75,7 @@ Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.Information),
 | GEN | Generated structure: names, weights, curves, transitions, declarations, initial state | Generating |
 | PARAM | Supply, attributes, definition guarantee, type resolution, suggestions and assignments | Supplying |
 | ERR | Severity assignment, report context, contention, report counts | All |
-| ORD | Ordering against MA and AAO, following restructuring, position generality | All |
+| ORD | Ordering against Modular Avatar (MA) and Avatar Optimizer (AAO), following restructuring, position generality | All |
 | ND | The author's components, assets, and out-of-scope objects unchanged | All |
 | PREV | Preview states, preview/build agreement, value copies, scene invariance | Reactive |
 | PLAT | Per-platform mechanism differences, platform filters, PlayMode as final check | Per feature |

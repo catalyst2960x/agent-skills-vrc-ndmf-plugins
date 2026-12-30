@@ -22,7 +22,7 @@ npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins
 Pin a release by appending its tag:
 
 ```bash
-npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.6.1
+npx skills add catalyst2960x/agent-skills-vrc-ndmf-plugins@v0.7.0
 ```
 
 As a Claude Code plugin:
@@ -47,7 +47,8 @@ parameters and menus, and package the result for VPM.
 
 | Area | Content |
 |------|---------|
-| **Framework** | Pass phases and ordering, build contexts, extension contexts, the two dependency cases (NDMF only, NDMF + Modular Avatar) |
+| **Framework** | Pass phases and ordering, build contexts, extension contexts, platform declaration, Manual Bake and serialization, the two dependency cases (NDMF only, NDMF + Modular Avatar), backward-compatibility range decisions |
+| **Preview** | The NDMF preview mechanism: proxy scene, render filters, ComputeContext reactivity, shadow bones, and where Modular Avatar's preview filters inherit it |
 | **Animator generation** | Controllers, layers, transitions and blend trees generated in code, state behaviours, merging into the avatar's playable layers |
 | **Reactive tracking** | Following a GameObject's active state from generated layers through a mirrored proxy parameter |
 | **Parameters** | Parameter type resolution, supplying and declaring parameters, expression parameter input with suggestions |
@@ -67,7 +68,7 @@ build reports.
 | Area | Content |
 |------|---------|
 | **Test base** | Tracked cleanup, the minimal avatar fixture, the two build entries, error capture, FX inspection |
-| **Case catalogue** | 70 cases in 14 categories: base verification, component processing, generated output, parameter supply, error reporting, ordering and interoperation, non-destructiveness, preview, platform variants, mesh and hierarchy, menus, editor operations, pure logic |
+| **Case catalogue** | 72 cases in 14 categories: base verification, component processing, generated output, parameter supply, error reporting, ordering and interoperation, non-destructiveness, preview, platform variants, mesh and hierarchy, menus, editor operations, pure logic |
 | **Procedures** | T-01 to T-10: setting up, selecting and writing cases, verifying a case, regression, running the suite in Unity, triage, and close-out |
 | **Failure triage** | Reading a failing case: base first, then the pass and pipeline bisection, then product against dependency |
 | **Runtime verification** | The companion method that verifies runtime behaviour in Av3Emulator, kept separate from the EditMode suite |

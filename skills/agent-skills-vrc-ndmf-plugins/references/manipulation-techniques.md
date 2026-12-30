@@ -41,16 +41,20 @@ Modular Avatar directive component the plugin emits and configures
 (ModularAvatarBoneProxy, ModularAvatarMeshSettings,
 ModularAvatarScaleAdjuster), whose transformation Modular Avatar's
 own passes apply. Either way the result is fixed at build time and
-nothing switches at runtime.
+nothing switches at runtime. A directive component's design states
+its scope and nesting rule: which objects an instance affects (its
+own object, its descendants, or what its ancestors carry), and when
+instances nest, which one wins (nearest ancestor, a cascade, or
+nesting rejected). A design without a nesting rule is incomplete.
 
 ## Direct editing and the framework surface
 
 Editing mesh data (vertices, normals, UVs, blend shape frames, bone
-weights and bind poses), texture pixels, or a cloned material's
-values has no NDMF or Modular Avatar API. The framework surface for
-such work is the two NDMF services and the Modular Avatar components
-named here; the data editing itself is Unity API work on the cloned
-asset.
+weights and bind poses), texture pixels, or a cloned material's values
+has no Non-Destructive Modular Framework (NDMF) or Modular Avatar API.
+The framework surface for such work is the two NDMF services and the
+Modular Avatar components named here; the data editing itself is Unity
+API work on the cloned asset.
 
 - NDMF: register the replacement with ObjectRegistry and persist
   created assets through the build's asset saver (Framework;
@@ -72,7 +76,10 @@ P-18 in the Procedure Index runs this section, with Direct editing
 and the framework surface above, as a procedure.
 
 The recurring shape of a conversion pass (a material swap is the
-common case):
+common case). The author's asset is never edited: it is cloned
+first. An asset the build itself generated is temporary and may be
+edited in place instead of cloned; the framework's
+IsTemporaryAsset check distinguishes the two.
 
 - Collect every distinct original across BOTH live references
   (renderer materials, component fields) and animation curves, in one
@@ -118,7 +125,7 @@ common case):
 | --- | --- | --- |
 | Toggle active state | Reactive: ModularAvatarObjectToggle, one entry per object with its desired active state. Manual: a float curve on the GameObject, property `m_IsActive` | Define the property in every state of the controlling layer; a state that does not animate it inherits whatever another layer last set |
 | Enable/disable a component | Manual: a float curve on the component's object, type = the component type, property `m_Enabled` | Works for renderers, lights, constraints, audio sources; the component keeps existing, only its enabled flag moves |
-| Move an object | Reactive: ModularAvatarReactiveMove | Moves the object to a target position/parent while active; combine with ObjectToggle patterns rather than animating transforms by hand |
+| Move an object | Reactive: ModularAvatarReactiveMove | While active, moves the object under a target parent with a position offset; combine with ObjectToggle patterns rather than animating transforms by hand |
 | Scale compensation | ModularAvatarScaleAdjuster (not reactive) | Bakes a scale correction at build time; a static manipulation, listed here because authors reach for it alongside toggles |
 | Remove geometry | Reactive: ModularAvatarMeshCutter | Build-time mesh processing while active, not an animation |
 
@@ -148,20 +155,19 @@ material, never through the material asset itself:
 | Swap materials while active | Reactive: ModularAvatarMaterialSwap, a root object plus from→to material pairs | Every occurrence of the From material under the root is replaced |
 
 The shader side has its own requirements. The property must be
-declared in the shader's Properties: a name with no declaration
-cannot be bound. A tool that enumerates a shader's properties
-(ShaderUtil) works from the ShaderPropertyType set — Color,
-Vector, Float, Range, TexEnv, Int: the texture member is
-TexEnv, and an integer property is Int. A `[HideInInspector]` property can be driven —
-visibility and driving are unrelated — and the general form hides
-properties that only tools and clips touch. When a property is not
-driven, its value is the one stored in the material (or the
-Properties default if none is stored). A texture's transform is
-driven through the components of `material.<texture name>_ST`:
-`.x` and `.y` are the scale, `.z` and `.w` the offset. Swapping the
-texture itself is an object-reference curve on `material.<name>`,
-not float curves: it replaces the reference rather than
-interpolating a value.
+declared in the shader's Properties: a name with no declaration cannot
+be bound. A tool that enumerates a shader's properties (ShaderUtil)
+works from the ShaderPropertyType set — Color, Vector, Float, Range,
+TexEnv, Int: the texture member is TexEnv, and an integer property is
+Int. A `[HideInInspector]` property can be driven — visibility and
+driving are unrelated — and the general form hides properties that
+only tools and clips touch. When a property is not driven, its value
+is the one stored in the material (or the Properties default if none
+is stored). A texture's transform is driven through the components of
+`material.<texture name>_ST`: `.x` and `.y` are the scale, `.z` and
+`.w` the offset. Swapping the texture itself is an object-reference
+curve on `material.<name>`, not float curves: it replaces the
+reference rather than interpolating a value.
 
 A driven value is not written into the material object: it is
 applied through the renderer's property block, so a readback of
@@ -182,22 +188,53 @@ unchanged; the values separate per renderer because of how the
 shader reads them.
 
 Two conditions decide whether a generated material animation works at
-all. First, the animated material must be the avatar's own: if the same
-material asset is shared with other objects or other avatars, the
+all. First, the animated material must be the avatar's own: if the
+same material asset is shared with other objects or other avatars, the
 animation still binds per renderer, but build-time material processing
 by other plugins may clone it — resolve the material through the
 ObjectRegistry at generation time rather than caching the asset.
 Second, nothing about a shader parameter is synced by itself: sync is
 inherited from the animator parameter driving the state or blend tree,
-so the driving parameter's declaration (Expression Parameters and Expressions Menu) is part of
-the design.
+so the driving parameter's declaration (Expression Parameters and
+Expressions Menu) is part of the design.
 
 Modular Avatar has no general-purpose reactive component for arbitrary
 shader properties in the pinned version; continuous shader control is
 manual-route work. What the reactive route covers is material set and
 swap, above.
 
-## Choosing per property
+## Textures generated or read in a pass
+
+A pass that generates a texture writes pixels into a new
+Texture2D and calls `Apply()` before anything samples it:
+without Apply the GPU copy is stale and the rendered result
+shows the texture's previous contents, with no error. The
+mipmap form of Apply decides whether the generated texture has
+mipmaps; a texture sampled at distance without them shimmers,
+and generating them for a texture only ever sampled at full
+resolution wastes the memory. The final Apply takes
+`Apply(updateMipmaps, makeNoLongerReadable)`; the second
+argument releases the CPU copy when nothing reads the pixels
+again, and setting it before a later read in the same pass
+makes that read fail.
+
+Reading an existing texture's pixels requires it to be
+readable. A non-readable texture read directly returns nothing
+useful; the route is a GPU copy — blit it into a RenderTexture
+and read that back. The RenderTexture's colour space must
+match the source texture's: a mismatch converts the values
+during the copy, so the pixels read back are not the pixels
+stored, and writing them into a generated texture shifts every
+colour with no error anywhere. The same match applies in
+reverse when a generated texture is written from read-back
+data.
+
+Never change `TextureImporter.isReadable` inside a pass to
+make a texture readable. The importer setting belongs to the
+author's asset: flipping it reimports the asset, persists the
+change into the author's project, and races the asset-editing
+scope the build is running under (Framework, Manual Bake and
+serialization). ## Choosing per property
 
 Decide per manipulated property, and record the choice: reactive when a
 built-in component expresses the end state exactly (toggle, shape set,

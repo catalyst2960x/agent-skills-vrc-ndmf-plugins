@@ -4,6 +4,14 @@ A failing case has four possible homes: the fixture, the
 case itself, the product, or a dependency. The triage order
 removes the cheap ambiguities first.
 
+## 0. The run itself does not start
+
+No cases listed, or a run that stalls before executing: the
+package missing from the manifest's testables, the test
+folder still named with a trailing `~`, or an unsaved scene
+blocking the domain reload (Test Infrastructure, Running the
+tests). These are environment states, not case failures.
+
 ## 1. Run the base cases
 
 Run the base verification cases. A failure there means the

@@ -51,6 +51,9 @@ var driven = new AnimatorControllerLayer
     stateMachine = drivenMachine,
 };
 var layers = controller.layers;
+if (layers.Length == 0)
+    throw new InvalidOperationException(
+        "the gating layer is generated first; the driven layer never stands first");
 ArrayUtility.Add(ref layers, driven);
 controller.layers = layers;
 var drivenIndex = layers.Length - 1;

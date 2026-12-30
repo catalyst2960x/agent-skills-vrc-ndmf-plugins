@@ -1,6 +1,6 @@
 # Procedure Index (reverse lookup)
 
-Procedures for building an NDMF plugin, one entry per task, written to be
+Procedures for building a Non-Destructive Modular Framework (NDMF) plugin, one entry per task, written to be
 found by grep: search this file (or the whole skill) for the task word
 or for the identifier you are about to write, and
 read only that entry. Entries carry the steps and the traps; the facts
@@ -30,7 +30,7 @@ Keys: requirements, prerequisites, environment, versions
 
 ## P-01 Scaffold a new plugin package
 Keys: scaffold, package layout, asmdef, why asmdef matters, AssemblyInfo, package.json, .meta, GUID
-Case: both · Depth: SKILL.md Core Workflow step 2; CHEATSHEET (Assemblies; package.json)
+Case: both · Depth: SKILL.md Core Workflow step 2; CHEATSHEET (Assemblies; package.json); Framework (Package and assembly shape)
 Requires: the case decided (P-02); product naming decided — plugin qualified name, namespaces, assembly names (SKILL.md, Naming); a license chosen for the package, because adapting third-party code creates NOTICE duties (SKILL.md, Sources).
 
 1. Decide the dependency case first (P-02's input): it fixes package.json.
@@ -43,33 +43,6 @@ Requires: the case decided (P-02); product naming decided — plugin qualified n
 4. Write package.json with exactly the chosen case's vpmDependencies.
 5. Give every file and folder a .meta with a unique GUID.
 
-Why the asmdefs are load-bearing, not ceremony. Without them, Unity folds
-the package's scripts into the predefined assemblies, and four things the
-rest of this skill depends on stop existing:
-
-- **The Editor/player boundary.** includePlatforms = Editor on the Editor
-  asmdef is the guarantee that build-pass and inspector code — which
-  references UnityEditor and NDMF's editor APIs — never enters the player
-  build the user uploads. Folder-name conventions are not a guarantee a
-  distributed package can rest on.
-- **Assembly identity.** Three mechanisms address assemblies by name:
-  InternalsVisibleTo grants (step 3), define-constraint gating of
-  optional integrations (P-22), and test assemblies referencing the product. All
-  three are impossible without named assemblies.
-- **An explicit reference graph.** The asmdef references list is the
-  assembly-level form of the dependency closure (P-24): in the predefined
-  assemblies every script sees every other script, so a reference the
-  package does not declare compiles at home and fails in a user's project.
-- **Compile scope.** Importers of the package recompile only the changed
-  assembly and its dependents, not the whole predefined assembly; on the
-  large avatar projects this plugin targets, that is the iteration cost.
-
-The asmdef name is also a compatibility surface: other assemblies
-reference it and InternalsVisibleTo grants name it, so renaming one after
-release breaks dependents. Choose names once, as deliberately as
-parameter names (P-14). Leaving autoReferenced at its default (true) on
-the Editor asmdef makes every assembly in the user's project reference
-the plugin's editor code — set it false.
 
 ## P-02 Choose the dependency case
 Keys: dependency case, NDMF only, Modular Avatar, which case
@@ -92,9 +65,13 @@ Requires: P-01 (an Editor assembly to hold the plugin class); P-02 (the ordering
 1. In the plugin's Configure(), declare each pass with
    InPhase(BuildPhase.<phase>).
 2. Generation for Modular Avatar goes in Generating, ordered
-   .BeforePlugin("nadena.dev.modular-avatar"); a pass that removes
-   components also declares
-   .BeforePlugin("com.anatawa12.avatar-optimizer") (P-20).
+   .BeforePlugin("nadena.dev.modular-avatar") (Framework, Phases
+   and ordering). A component-removing pass in
+   Generating or Transforming is already before Avatar
+   Optimizer's Optimizing passes by phase; the
+   .BeforePlugin("com.anatawa12.avatar-optimizer") declaration
+   orders the pass only when it itself runs in Optimizing
+   (P-20).
 3. A pass that transforms the build clone (mesh, hierarchy, or
    component fields) goes in Transforming, sequenced by what it
    consumes and what it feeds: after the passes that produce what
@@ -127,10 +104,15 @@ Case: both · Depth: Parameters; Error Reporting (Validation policy); Expression
 Requires: P-04 (sanitized components); if this plugin itself generates the parameters being resolved, P-07 in place first — otherwise they are invisible to ParameterInfo.
 
 1. Build the index: ParameterInfo.ForContext(ctx)
-   .GetParametersForObject(ctx.AvatarRootObject), grouped by
-   EffectiveName, first entry wins on duplicates. Expand each entry
-   through SubParameters(): a PhysBones prefix entry stands for its
-   five derived names, each carrying its own type.
+   .GetParametersForObject(ctx.AvatarRootObject), grouped by the
+   pair of Namespace and EffectiveName, first entry wins on
+   duplicates. Expand each PhysBone-sourced entry through
+   SubParameters(): a PhysBones prefix entry stands for its five
+   derived names, each carrying its own type. An entry sourced
+   from a VRC Raycast is not expanded that way — it declares in
+   the same namespace, so expansion would invent PhysBone names;
+   index its _Hit, _Ratio, and _Distance derived names instead
+   (Parameters).
 2. Collect the names the component needs (conditions, pre-conditions,
    feature parameters), deduplicated, empty names skipped.
 3. Resolve each name's type from, in order: the index (step 1), then
@@ -139,7 +121,9 @@ Requires: P-04 (sanitized components); if this plugin itself generates the param
    error and is never reported: it registers as Float (Parameters).
    Names are accepted as entered; the set is a type source, not a
    gate.
-4. Structural defects = Error (Error Reporting, Validation policy).
+4. Defects found against the set are reported under the
+   validation severity policy (Error Reporting); the plugin
+   assigns Information or NonFatal, never Error.
    Never read the VRCExpressionParameters asset for this (NEVER #2).
 
 ## P-06 Report a problem to the author
@@ -161,7 +145,7 @@ Requires: the error policy decided (SKILL.md, Error policy) and the severity pol
 
 ## P-07 Supply a component's parameters before generation
 Keys: provider, IParameterProvider, ParameterProviderFor, ProvidedParameter, supply before generation
-Case: both (an NDMF mechanism) · Depth: Expression Parameters and Expressions Menu (Reading parameters)
+Case: both (an NDMF mechanism) · Depth: Parameters (Declaring parameters); Expression Parameters and Expressions Menu (Reading parameters)
 Requires: the generator's parameter list (names and animator types) fixed as a single shared definition that the provider and the generator both read.
 
 1. If the component's parameters only exist after generation, other
@@ -284,9 +268,8 @@ Requires: case 2; P-03's ordering before Modular Avatar; P-09's controller; the 
 
 1. Add one ModularAvatarMergeAnimator at the avatar root: animator = the
    generated controller, layerType = FX (or the target layer),
-   matchAvatarWriteDefaults per the generated states' assumption —
-   true for the layer/state pattern, false for a Direct Blend Tree
-   layer, whose state must keep Write Defaults on.
+   matchAvatarWriteDefaults per the generated output's shape
+   (Animator Generation, Merging into the avatar).
 2. The generating pass must already be ordered before Modular Avatar
    (P-03), or the merge is silently dropped.
 3. Only after the merge component exists, DestroyImmediate every
@@ -322,7 +305,7 @@ Requires: NDMF 1.7.0 or later (the version floor for AnimatorServicesContext); t
 
 ## P-14 Declare parameters for the avatar
 Keys: declare parameters, ModularAvatarParameters, ParameterConfig, budget, 256, bit, localOnly, saved, sync, name collision
-Case: 2 (case 1 has no declaration service) · Depth: Expression Parameters and Expressions Menu (Writing parameters)
+Case: 2 (case 1 has no declaration service) · Depth: Parameters (Declaring parameters); Expression Parameters and Expressions Menu (Writing parameters); VRChat Avatar Platform (Built-in parameters)
 Requires: case 2; parameter names decided once and kept stable; the avatar's existing parameter usage read (P-05), so the budget is checked against the real avatar, not in isolation.
 
 1. One ParameterConfig per parameter: nameOrPrefix, the syncType (the
@@ -406,7 +389,7 @@ Requires: the driving parameter declared or supplied (P-14 / P-07); target objec
 
 ## P-18 Replace or edit an avatar asset in a pass
 Keys: asset editing, mesh, texture, material, clone asset, ObjectRegistry, RegisterReplacedObject, asset saver, rewrite references
-Case: both · Depth: Manipulation Techniques (Direct editing and the framework surface; Converting shared assets in a pass)
+Case: both · Depth: Manipulation Techniques (Direct editing and the framework surface; Converting shared assets in a pass; Textures)
 Requires: the target asset's owner resolved on the build-time clone. The edit itself is standard Unity API work and is not specified here; this procedure is the route the asset takes through the build.
 
 1. Receive the asset from the build: read it from its component on
@@ -438,11 +421,8 @@ Requires: the output route decided as the directive shape (SKILL.md, Output rout
 1. Author the component as a settings-only, editor-only tag
    (MonoBehaviour + IEditorOnly, one instance per object): it holds
    the author's settings and no build logic.
-2. State the component's scope and nesting rule in the design:
-   which objects an instance affects (its own object, its
-   descendants, or what its ancestors carry), and when instances
-   nest, which one wins (nearest ancestor, a cascade, or nesting
-   rejected). A design without a nesting rule is incomplete.
+2. State the component's scope and nesting rule in the design
+   (Manipulation Techniques, static manipulation).
 3. Register the applying pass in Transforming (P-03), sequenced by
    what it consumes and what it feeds; a pass that emits another
    directive component runs before that component's applying pass.
@@ -469,8 +449,11 @@ Requires: the component's lifetime decided (build-time only, or present after AA
 1. Build-time-only component (the default): the pass removes every
    instance it found, including instances that failed validation,
    before the Optimizing phase; no early return may skip the
-   removal. Declare BeforePlugin("com.anatawa12.avatar-optimizer")
-   on the registration as AAO's documentation recommends.
+   removal. Removing in a phase before Optimizing is what
+   guarantees the order; declare
+   BeforePlugin("com.anatawa12.avatar-optimizer") as AAO's
+   documentation recommends, knowing it orders the pass only
+   within its own phase.
 2. Component that must remain after AAO: register it with AAO's API
    instead — ComponentInformation<T> with CollectMutations and
    CollectDependency, the API assembly referenced from the asmdef
@@ -482,21 +465,17 @@ Requires: the component's lifetime decided (build-time only, or present after AA
 
 ## P-21 Give a visible effect a preview story
 Keys: preview, IRenderFilter, PreviewingWith, RenderGroup, nadena.dev.ndmf.preview, Reactive, visible effect
-Case: both · Depth: Modular Avatar Integration (Preview); Framework (Preview system)
-Requires: the preview story decided before building (SKILL.md, Preview story); for the filter route, the proxy-renderer model in Framework (Preview system).
+Case: both · Depth: Preview; Modular Avatar Integration (Preview); Framework (Preview system)
+Requires: the preview story decided before building (SKILL.md, Preview story); for the filter route, the filter contract in Preview.
 
-1. Decide before building (SKILL.md, Preview story). The axis is
-   what the effect changes: a transformation that changes what a
-   preview renders (geometry, transform structure) gets a preview;
-   a change to rendering, physics, or functional parameters alone
-   normally does not. Routes: inherit MA's preview by expressing
+1. Decide before building (SKILL.md, Preview story), for every
+   visible effect the product generates. Routes: inherit MA's preview by expressing
    the effect as a Reactive Component; attach an IRenderFilter to
    the plugin's own pass with PreviewingWith, re-applying the
    pass's transformation to the preview proxies; or state
    explicitly that there is no preview (non-visual output such as
    audio).
-2. IRenderFilter route: implement the filter contract (Modular Avatar
-   Integration, Preview) — target groups, the node that applies the
+2. IRenderFilter route: implement the filter contract (Preview) — target groups, the node that applies the
    effect to proxy renderers, the enable gate — including the CanEnableRenderers flag
    when the filter may enable disabled renderers.
 3. Preview runs on the live scene outside builds: touch only the proxy
@@ -543,7 +522,7 @@ Requires: the failing project in the user's Unity Editor; a static audit (P-24) 
 
 ## P-24 Audit and hand over
 Keys: audit, dependency closure, brace, JSON, GUID, static audit, handover, unconfirmed
-Case: both · Depth: SKILL.md Core Workflow step 7
+Case: both · Depth: SKILL.md Core Workflow step 7; Anti-patterns
 Requires: the package complete through the procedures it uses; the NEVER list (SKILL.md). Unity-side import is the user's environment to confirm; it is reported as unconfirmed and is never a gate the user must clear before the work proceeds.
 
 1. Static checks: brace/paren balance, JSON validity for package.json
@@ -565,15 +544,10 @@ Requires: the package complete through the procedures it uses; the NEVER list (S
    reports back.
 5. Real-machine verification is a separate batch; rows not
    yet run stay unconfirmed in the handover.
-6. A verification configuration must be able to exhibit the
-   defect class it stands for. Configurations the platform
-   forces into the working case hide defects: verify generated
-   layers with two or more instances (a merge normalizes the
-   first layer's weight to 1), and verify a feature that
-   follows objects on a target a hierarchy fold actually moves,
-   not only at the avatar root.
+6. Verify in configurations that can exhibit each defect class
+   (SKILL.md, Core Workflow step 7).
 
-## P-25 Package for VPM distribution
+## P-25 Package for VRChat Package Manager (VPM) distribution
 Keys: VPM, VCC, package.json, vpmDependencies, legacyFolders, user packages, manifest, zipSHA256
 Case: both · Depth: references/vpm-packaging.md
 Requires: the package complete through P-24; the Assets path of any earlier Assets-based distribution, if one exists.
@@ -582,7 +556,8 @@ Requires: the package complete through P-24; the Assets path of any earlier Asse
    (VPM Packaging, Manifest) and fill what is missing.
 2. Declare dependencies in vpmDependencies as ranges, following the
    range and SDK conventions in VPM Packaging (Dependencies and
-   version ranges).
+   version ranges) and the range decision in Framework (Backward
+   compatibility).
 3. If an Assets-based predecessor exists, declare its folder in
    legacyFolders so installing the package removes the Assets copy.
 4. Test as a user package before publishing: VCC Settings, Add under
@@ -590,4 +565,3 @@ Requires: the package complete through P-24; the Assets path of any earlier Asse
    screen.
 5. zipSHA256 goes in the repository listing, never in the package's
    own package.json.
-

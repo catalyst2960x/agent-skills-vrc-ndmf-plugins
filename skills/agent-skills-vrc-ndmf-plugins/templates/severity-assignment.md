@@ -2,7 +2,7 @@
 
 ## When it applies
 
-A plugin reports author-facing problems through NDMF's
+A plugin reports author-facing problems through Non-Destructive Modular Framework (NDMF)'s
 `ErrorReport`. The product's severity policy is fixed: the plugin
 never blocks the avatar build (it is non-destructive by
 construction, writes nothing where a target cannot be identified
@@ -20,9 +20,11 @@ fails), so severity is a visibility choice only.
     component (the same object driven twice, conflicting
     assignments): **NonFatal**.
   - **Error** has no assigned cases.
-- In every reported case the component is skipped (or the single
-  assignment is skipped); reporting and skipping are one act, so
-  there is no separate failure helper to keep consistent.
+- Reporting and skipping the defective item are one act: the
+  item the report names — a component, an assignment, an entry —
+  is not processed further, so there is no separate failure
+  helper to keep consistent. Other items of the same component
+  that are not defective still process.
 - The report carries the component's GameObject as its context
   object. The error type is one `SimpleError` subclass holding
   the detail string and the severity, with a passthrough

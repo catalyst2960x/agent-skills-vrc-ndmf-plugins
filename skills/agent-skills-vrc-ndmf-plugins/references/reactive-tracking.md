@@ -14,7 +14,7 @@ read. What a component does with the value is the product's own
 design; the layer that reads the proxy is built by P-09. The
 primitive is general: the binding being mirrored can be any
 animated float property, and active state is the primary
-application. Everything below is stated in NDMF terms only. The
+application. Everything below is stated in Non-Destructive Modular Framework (NDMF) terms only. The
 mechanism is the plugin's own: a component that uses it remains a
 generator of its own animator output, whose layers read the proxy.
 
@@ -130,9 +130,21 @@ The pass is registered in Transforming with
 Avatar project — a weak constraint, ignored when Modular Avatar is
 absent — and requires the AnimatorServicesContext; declare the pass
 and the context requirement per P-03, and read the context as in
-Animator Generation (Merging into the avatar, case 1). The
-requirement the constraint serves is general: the pass runs after
-every pass that generates or edits the avatar's animation clips.
+Animator Generation (Merging into the avatar, case 1). That
+constraint alone does not put the pass after every pass that
+generates or edits clips: Modular Avatar's late-transform stages
+run as a separate plugin
+(`nadena.dev.modular-avatar.late-transform-stages`) ordered after
+the main MA plugin, and a pass constrained only after the main
+plugin can run before them, missing curves they generate and
+reparents they perform. Where the mechanism must follow those
+stages too, the pass is also ordered after the late-transform
+plugin by the same weak-constraint form. The requirement the
+constraints serve is general: the pass runs after every pass
+that generates or edits the avatar's animation clips, and a
+curve generated after it — by any system, however ordered — is
+never copied; that boundary is stated as the mechanism's scope
+(R7), not papered over.
 
 The pass opens by completing the chains, before any curve is
 copied (R8). For each consumer in the registration record, the
@@ -212,10 +224,17 @@ original path: the registration-time path then exists in neither
 the remapper's map nor the clips in the graph, which by then
 carry the current path, and no lookup built from the captured
 path reaches them. Resolving the path from the object at
-mirroring time is independent of which snapshot is in force; the
-lookup's second form — the map translation of the resolved
-path — covers the opposite case, a snapshot that predates the
-reparenting.
+mirroring time follows the object's own move, but it is not
+independent of the snapshot: the resolved path is the virtual
+path the current remapper assigns, and a clip whose binding
+carries a path from before a move that no snapshot in force
+records — the object moved, then the context reactivated, so
+neither the map nor the resolved path names the old path — is
+not reached by either lookup form. That is a coverage limit of
+the mechanism (R7), and a product that must cover it orders
+its mirroring pass before the move or does not claim the case;
+it is not repaired by recording the registration-time path,
+which fails the opposite snapshot case above.
 
 The mirroring itself has two implementation forms. The copy is one; the other is a generated
 state machine: instead of writing into the existing

@@ -91,7 +91,7 @@ public class MeshProcessingTests : PluginTestBase
             Assert.AreEqual(1f, weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3, 1e-5f);
     }
 
-    // MESH-02: degenerate inputs (an empty mesh, a fully selected mesh) produce the defined result.
+    // MESH-02: degenerate inputs (an empty mesh, a fully selected mesh, a zero-scale bone) produce the defined result, with no NaN in any channel.
     [Test]
     public void DegenerateMeshesAreDefined()
     {
@@ -110,8 +110,27 @@ public class MeshProcessingTests : PluginTestBase
         AddMeshComponent(fullRoot, fullTarget);
 
         var builtFull = Build(fullRoot, out _);
-        Assert.IsFalse(BuiltMesh(builtFull, "Face").vertices.Any(v =>
+        AssertNoNaN(BuiltMesh(builtFull, "Face"));
+
+        var zeroRoot = CreateMinimalAvatar();
+        var zeroTarget = CreateSkinnedTarget(zeroRoot, "Face", CreateFixtureMesh());
+        zeroTarget.GetComponent<SkinnedMeshRenderer>().bones[1].localScale = Vector3.zero;
+        AddMeshComponent(zeroRoot, zeroTarget);
+
+        var builtZero = Build(zeroRoot, out var zeroErrors);
+        AssertNoNaN(BuiltMesh(builtZero, "Face"));
+        Assert.IsFalse(zeroErrors.Any(e =>
+            e.TheError.Severity is nadena.dev.ndmf.ErrorSeverity.Error
+                or nadena.dev.ndmf.ErrorSeverity.InternalError));
+    }
+
+    static void AssertNoNaN(Mesh mesh)
+    {
+        Assert.IsFalse(mesh.vertices.Any(v =>
             float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z)));
+        Assert.IsFalse(mesh.uv.Any(v => float.IsNaN(v.x) || float.IsNaN(v.y)));
+        Assert.IsFalse(mesh.boneWeights.Any(w =>
+            float.IsNaN(w.weight0 + w.weight1 + w.weight2 + w.weight3)));
     }
 
     // MESH-03: surviving vertices keep every data channel at the fixture's values.

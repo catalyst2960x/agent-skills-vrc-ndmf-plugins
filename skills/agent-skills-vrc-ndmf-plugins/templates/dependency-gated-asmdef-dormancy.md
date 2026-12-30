@@ -53,7 +53,7 @@ closes on its own.
   Components already placed in scenes stay as data while the
   Editor assembly is excluded, and do not become Missing
   Scripts.
-- The gate keys on the dependency's VPM package
+- The gate keys on the dependency's VRChat Package Manager (VPM) package
   registration. A dependency placed under Assets (installed
   from a unitypackage) does not open the gate.
 - Judge the gate by the compilation graph (for example

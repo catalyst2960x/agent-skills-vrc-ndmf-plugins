@@ -87,7 +87,8 @@ public class GeneratedOutputTests : PluginTestBase
         var binding = EditorCurveBinding.FloatCurve("Target", typeof(GameObject), "m_IsActive");
         var curve = AnimationUtility.GetEditorCurve(clip, binding);
         Assert.NotNull(curve);
-        Assert.AreEqual(1f, curve.keys[0].value);
+        Assert.IsTrue(curve.keys.All(k => k.value == 1f),
+            "every key carries the configured value, not only the first");
     }
 
     // GEN-04 and GEN-05: the forward transition carries the designed condition, and its parameters are declared.
@@ -108,11 +109,28 @@ public class GeneratedOutputTests : PluginTestBase
         Assert.AreEqual(AnimatorConditionMode.Greater, transition.conditions[0].mode, TransitionSummary(layer));
         Assert.AreEqual(0.5f, transition.conditions[0].threshold, TransitionSummary(layer));
 
-        var declared = fx.parameters.Select(p => p.name).ToList();
+        // The return transition carries the reversed condition.
+        var active = RequireState(layer, "Active");
+        var back = active.transitions.SingleOrDefault(t => t.destinationState.name == "Idle");
+        Assert.NotNull(back, "no Active -> Idle transition; " + TransitionSummary(layer));
+        Assert.AreEqual(1, back.conditions.Length, TransitionSummary(layer));
+        Assert.AreEqual(AnimatorConditionMode.Less, back.conditions[0].mode, TransitionSummary(layer));
+        Assert.AreEqual(0.5f, back.conditions[0].threshold, TransitionSummary(layer));
+
+        var declared = fx.parameters.ToDictionary(p => p.name, p => p.type);
         foreach (var state in layer.stateMachine.states)
-        foreach (var t in state.state.transitions)
-        foreach (var condition in t.conditions)
-            Assert.Contains(condition.parameter, declared);
+        {
+            foreach (var t in state.state.transitions)
+            foreach (var condition in t.conditions)
+                Assert.IsTrue(declared.ContainsKey(condition.parameter),
+                    "condition parameter not declared: " + condition.parameter);
+            // Driver parameters are declared too, with their type.
+            foreach (var behaviour in state.state.behaviours)
+                if (behaviour is VRC.SDKBase.VRC_AvatarParameterDriver driver)
+                    foreach (var parameter in driver.parameters)
+                        Assert.IsTrue(declared.ContainsKey(parameter.name),
+                            "driver parameter not declared: " + parameter.name);
+        }
     }
 
     // GEN-08: a designed behaviour is present on the built state, created through the state.
@@ -146,6 +164,9 @@ public class GeneratedOutputTests : PluginTestBase
         Assert.AreEqual(1, bindings.Length);
         Assert.AreEqual("Empty", bindings[0].path);
         Assert.AreEqual("m_IsActive", bindings[0].propertyName);
+        var dummy = AnimationUtility.GetEditorCurve(clip, bindings[0]);
+        Assert.NotNull(dummy);
+        Assert.IsTrue(dummy.keys.All(k => k.value == 1f));
     }
 
     // GEN-06: the default state is the one the condition's default selects, read statically.
@@ -166,6 +187,16 @@ public class GeneratedOutputTests : PluginTestBase
 
         Assert.AreEqual("Active", activeLayer.stateMachine.defaultState.name);
         Assert.AreEqual("Idle", inactiveLayer.stateMachine.defaultState.name);
+        // The initial curves already show the outcome: the
+        // default state's clip writes the target's initial state.
+        var activeCurve = AnimationUtility.GetEditorCurve(
+            FindClip(activeLayer.stateMachine.defaultState),
+            EditorCurveBinding.FloatCurve("Target", typeof(GameObject), "m_IsActive"));
+        Assert.IsTrue(activeCurve.keys.All(k => k.value == 1f));
+        var inactiveCurve = AnimationUtility.GetEditorCurve(
+            FindClip(inactiveLayer.stateMachine.defaultState),
+            EditorCurveBinding.FloatCurve("Target", typeof(GameObject), "m_IsActive"));
+        Assert.IsTrue(inactiveCurve.keys.All(k => k.value == 0f));
     }
 
     // GEN-07: under mixed Write Defaults, every generated state carries the designed value (off).

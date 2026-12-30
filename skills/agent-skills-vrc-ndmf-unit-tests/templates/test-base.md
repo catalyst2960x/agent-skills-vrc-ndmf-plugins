@@ -30,7 +30,16 @@ source assemblies, so `overrideReferences` stays false and
 the DLLs are referenced automatically; a project that sets
 it true must enumerate those DLLs in precompiledReferences,
 or the SDK types do not resolve (CS0234, CS0246) while the
-product code still compiles:
+product code still compiles. The `nadena.dev.ndmf.runtime`
+reference is required for the generic platform's avatar root
+component (platform-variants); without it that type does not
+resolve. For a dependency case 1 plugin, the two Modular
+Avatar references are omitted, and templates that name
+Modular Avatar types directly (ordering-interoperation,
+menu-generation, parameter-supply, build-layer-agreement)
+do not compile in that case: a case 1 suite takes those
+files only with the Modular Avatar fixtures replaced by the
+plugin's own equivalents, or not at all.
 
 ```json
 {
@@ -40,6 +49,7 @@ product code still compiles:
         "UnityEditor.TestRunner",
         "nadena.dev.ndmf",
         "nadena.dev.ndmf.vrchat",
+        "nadena.dev.ndmf.runtime",
         "nadena.dev.modular-avatar.core",
         "nadena.dev.modular-avatar.core.editor",
         "VRC.SDK3A",
@@ -78,6 +88,7 @@ public abstract class PluginTestBase
     protected const string TempAssetPath = "Assets/ZZZ_TestTemp";
 
     private readonly List<Object> _tracked = new List<Object>();
+    private readonly List<string> _fixtureAvatarNames = new List<string>();
 
     // Everything a test creates goes through Track, so teardown
     // can remove all of it.
@@ -101,6 +112,15 @@ public abstract class PluginTestBase
             if (obj != null) Object.DestroyImmediate(obj, true);
         _tracked.Clear();
         AssetDatabase.DeleteAsset(TempAssetPath);
+        // The manual build entry leaves its generated assets
+        // under Assets/ZZZ_GeneratedAssets/<avatar name>; the
+        // suite removes only the folders its own fixture avatar
+        // names created there. Deleting the whole
+        // ZZZ_GeneratedAssets folder would also delete the
+        // author's own manual-build output for other avatars.
+        foreach (var name in _fixtureAvatarNames)
+            AssetDatabase.DeleteAsset(
+                "Assets/ZZZ_GeneratedAssets/" + name);
     }
 
     // A minimal VRChat avatar: an Animator, a descriptor with
@@ -108,6 +128,7 @@ public abstract class PluginTestBase
     // controller), and empty Expression Parameters.
     protected GameObject CreateMinimalAvatar(string name = "Avatar")
     {
+        _fixtureAvatarNames.Add(name);
         var root = Track(new GameObject(name));
         root.AddComponent<Animator>();
         var descriptor = root.AddComponent<VRCAvatarDescriptor>();
@@ -126,6 +147,12 @@ public abstract class PluginTestBase
                 isEnabled = true,
                 animatorController = fx,
             },
+        };
+        descriptor.specialAnimationLayers = new[]
+        {
+            new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.Sitting },
+            new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.TPose },
+            new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.IKPose },
         };
         var expressionParameters = Track(ScriptableObject.CreateInstance<VRCExpressionParameters>());
         expressionParameters.parameters = new VRCExpressionParameters.Parameter[0];
@@ -149,18 +176,32 @@ public abstract class PluginTestBase
         return child;
     }
 
-    // A direct context over a clone of the avatar, for running
-    // one pass without the full pipeline.
+    // A direct context over the avatar object itself — the
+    // constructor does not clone it — for running one pass
+    // without the full pipeline. The pass mutates this object,
+    // so a case that also builds the full pipeline uses a
+    // second fixture avatar for the build.
     protected BuildContext CreateContext(GameObject root)
         => new BuildContext(root, TempAssetPath);
 
     // The full pipeline through NDMF's manual build entry, with
     // the reports made during the build captured for assertion.
     protected GameObject Build(GameObject root, out List<ErrorContext> errors)
+        => Build(root, null, out errors);
+
+    // The platform is passed explicitly: with no platform the
+    // manual entry uses the ambient default, which in a project
+    // with the VRChat SDK is the VRChat platform, so a generic
+    // case built without it verifies the VRChat branch instead.
+    // A generic case passes GenericPlatform.Instance
+    // (nadena.dev.ndmf.platform).
+    protected GameObject Build(GameObject root,
+        nadena.dev.ndmf.platform.INDMFPlatformProvider platform,
+        out List<ErrorContext> errors)
     {
         GameObject built = null;
         errors = ErrorReport.CaptureErrors(
-            () => built = AvatarProcessor.ManualProcessAvatar(root));
+            () => built = AvatarProcessor.ManualProcessAvatar(root, platform));
         if (built != null) Track(built);
         return built;
     }

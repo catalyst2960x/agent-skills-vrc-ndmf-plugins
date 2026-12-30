@@ -182,10 +182,21 @@ defaults are the current serialized values.
   longer describes the behaviour: a Float parameter read as Int has
   already rounded, so a threshold at 0.5 is evaluated against 0 or 1.
   Generated output registers the source type (Parameters).
-- Only parameters that exist in the build-time parameter set may be added
-  to the generated controller as AnimatorControllerParameters, each once
-  (see Parameters). Built-in parameters are the exception: register them
-  with their catalogue type (Built-in parameters in generated output).
+- A parameter the generated output reads from the avatar is added
+  to the generated controller once, with the type the build-time
+  parameter set reports for it (see Parameters). A name absent
+  from that set is not a defect and does not skip generation
+  (SKILL.md, Loose coupling to referenced sets): it is registered
+  as Float, the type resolution's fallback, so the generated
+  conditions still evaluate if another system supplies the
+  parameter later in the build. Two kinds are exceptions to the
+  type source, not to registration:
+  built-in parameters, registered with their catalogue type
+  (Built-in parameters in generated output); and the plugin's own
+  generated names — proxy parameters, animated-as-parameter (AAP)
+  work parameters, blend-tree drivers — which the plugin declares
+  itself (Parameters, Declaring parameters) or keeps animator-only
+  by design.
 - An empty condition set is a real configuration, not an error: the
   forward transition carries no conditions and fires unconditionally, and
   the reversed set is empty, so no return transitions are generated and
@@ -332,8 +343,8 @@ var toggle = new BlendTree
     blendParameter = featureParameter,
     useAutomaticThresholds = false,
 };
-toggle.AddChild(defaultClip, 0f);
-toggle.AddChild(changedClip, 1f);
+toggle.AddChild(defaultClip, featureDefault);
+toggle.AddChild(changedClip, 1f - featureDefault);
 root.AddChild(toggle);
 if (!controller.parameters.Any(p => p.name == featureParameter))
     controller.AddParameter(new AnimatorControllerParameter
@@ -367,10 +378,13 @@ root.children = children;
   its weight is 0.
 - Cost: the whole product is one layer regardless of feature count,
   and every driven property is evaluated every frame.
-- Merging (dependency case 2): emit the merge component with
-  matchAvatarWriteDefaults = false for this layer. Matching rewrites
-  state Write Defaults to the target controller's convention and
-  would turn this state's on setting off (Merging into the avatar).
+- Merging (dependency case 2): Modular Avatar forces Write
+  Defaults on for a merged layer that is a single state with no
+  transitions holding a Direct Blend Tree, regardless of the
+  matching flag, so this layer's on setting survives the merge
+  by MA's own rule. matchAvatarWriteDefaults still governs the
+  product's other layers; set it per their shape (Merging into
+  the avatar).
 
 ## Mapping component fields onto an SDK behaviour
 
@@ -435,23 +449,29 @@ Decisions).
 
 ### Case 2: emit a merge component
 
-- Add one ModularAvatarMergeAnimator to the avatar root with the generated
-  controller: animator = the controller, layerType = FX (or the layer the
-  product targets), matchAvatarWriteDefaults per the generated output's
-  shape. Matching rewrites each merged state's Write Defaults to the
-  target controller's convention: set it true for the layer/state
-  pattern, whose states are built to that convention, and false for a
-  Direct Blend Tree layer, whose state must keep Write Defaults on
-  (Direct Blend Tree layers) — matching would rewrite it off.
+- Add one ModularAvatarMergeAnimator with the generated
+  controller, setting every field explicitly: animator = the
+  controller, layerType = FX (or the layer the product targets),
+  pathMode (below), matchAvatarWriteDefaults per the generated
+  output's shape, and the remaining fields (deleteAttachedAnimator and the
+layer-priority fields), including
+  relativePathRoot when pathMode is Relative and
+  mergeAnimatorMode. Matching rewrites each merged state's
+  Write Defaults to the target controller's convention: set it
+  true for the layer/state pattern, whose states are built to
+  that convention. A Direct Blend Tree layer is the exception
+  MA itself handles: a single-state, transitionless layer
+  holding a Direct Blend Tree is forced to Write Defaults on
+  in the merge, so matching does not rewrite it off.
 - The merge component's path mode decides what the clips' paths are
   relative to. The default, Relative, re-roots the paths under the
   merge component's own GameObject. A generator whose clips carry
   avatar-relative paths and whose merge component sits below the
   avatar root — on the generating component's own GameObject, for
   example — sets pathMode to Absolute. At the avatar root the two
-  modes coincide, which is why the setting never surfaces there.
-- Modular Avatar consumes merge components in its own passes, which is why
-  the generating pass is ordered before it (Framework reference).
+  modes coincide.
+- The generating pass is ordered before Modular Avatar's merge passes
+(Framework reference).
 - The merge carries a controller's curves for the parameters that
   controller declares; a curve for a parameter the controller does
   not declare is dropped in the merge. Writing curves into a
@@ -464,12 +484,12 @@ Decisions).
 
 ### Case 1: edit the avatar's controllers through virtual controllers
 
-NDMF's AnimatorServicesContext exposes the avatar's own controllers
-as virtual controllers: editable representations that NDMF commits
-back into build-owned copies when the context deactivates. The
-plugin never clones a controller asset and never reassigns the
-descriptor itself. The context is available since NDMF 1.7.0
-(Framework, Version floors).
+Non-Destructive Modular Framework (NDMF)'s AnimatorServicesContext
+exposes the avatar's own controllers as virtual controllers: editable
+representations that NDMF commits back into build-owned copies when
+the context deactivates. The plugin never clones a controller asset
+and never reassigns the descriptor itself. The context is available
+since NDMF 1.7.0 (Framework, Version floors).
 
 1. Declare the dependency on the pass,
    [DependsOnContext(typeof(AnimatorServicesContext))], and read the
@@ -480,19 +500,18 @@ descriptor itself. The context is available since NDMF 1.7.0
    (FX, Gesture, and the rest); a scene Animator's controller is
    keyed by the Animator itself.
 3. Edit the virtual controller. Register a parameter by handing a
-   fully constructed AnimatorControllerParameter to the controller:
-   `fx.Parameters = fx.Parameters.SetItem(name, parameter)`, or
-   `fx.SetParameter(name, parameter)`, which performs the same
-   assignment. Since NDMF 1.9.0 the framework clones a parameter
-   when it is set, and changing a parameter retrieved from the map
-   in place is detected and will become an error, so every field —
-   type and default included — is set on the new object before it
-   is handed over. AddLayer(LayerPriority, name) adds a layer; the priority orders
-   it against layers other passes add, without index arithmetic.
-   Build states on the layer's StateMachine (AddState), and
-   virtualize every real Motion with
-   asc.ControllerContext.CloneContext.Clone(motion) before assigning
-   it.
+fully constructed AnimatorControllerParameter to the controller:
+`fx.Parameters = fx.Parameters.SetItem(name, parameter)`, or
+`fx.SetParameter(name, parameter)`, which performs the same
+assignment. Since NDMF 1.9.0 the framework clones a parameter when it
+is set, and changing a parameter retrieved from the map in place is
+detected and will become an error, so every field — type and default
+included — is set on the new object before it is handed over.
+AddLayer(LayerPriority, name) adds a layer; the priority orders it
+against layers other passes add, without index arithmetic. Build
+states on the layer's StateMachine (AddState), and virtualize every
+real Motion with asc.ControllerContext.CloneContext.Clone(motion)
+before assigning it.
 4. Register every newly created object that animations will
    reference with asc.ObjectPathRemapper. While the context is
    active, NDMF tracks avatar object renames and rewrites animation

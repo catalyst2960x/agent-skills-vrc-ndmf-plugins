@@ -27,28 +27,35 @@ What a complete code-driven emission sets, per component type:
   value type), localOnly and saved as designed, an explicit default
   value when the design needs one (what an entry without one falls
   back to: Writing parameters), and, when the design uses them,
-  remapTo, the Animator
-  Only and Prefix entry kinds, bitWidth, representation, and the lerp
-  duration. Leaving the settings at their defaults when the design
-  needs non-default sync or persistence is a silent bug. Entry
-  semantics: Expression Parameters and Expressions Menu (Writing
-  parameters).
+  remapTo, the Animator Only and Prefix entry kinds, bitWidth,
+  representation, the lerp duration with useCustomLerpDuration, and
+  hasExplicitDefaultValue when the explicit default is 0 — without the
+  flag a default of 0 is indistinguishable from no default, and a lerp
+  duration set without useCustomLerpDuration has no effect. Leaving
+  the settings at their defaults when the design needs non-default
+  sync or persistence is a silent bug. Entry semantics: Expression
+  Parameters and Expressions Menu (Writing parameters).
 - ModularAvatarMergeAnimator: the generated controller, the target layer
-  type, the path mode, and the write-defaults matching flag.
-- ModularAvatarMenuItem: set the fields of its PortableControl
-  (name, icon, control type — toggle, button, radial, and the other
-  SDK menu control types — parameter, value, and the sub-parameters
-  a puppet binds); do not construct a PortableMenuControl, which is
-  not the type this component takes. The
-  MenuSource (child items, a menu asset, or another object's
-  children), the label (empty is meaningful: Writing menus), and the
+  type, the path mode, relativePathRoot when the path mode is
+  Relative, mergeAnimatorMode, layerPriority, and the
+  write-defaults matching flag.
+- ModularAvatarMenuItem: set the fields of its PortableControl,
+  which is a PortableMenuControl (icon, control type — toggle,
+  button, radial, and the other SDK menu control types —
+  parameter, value, sub-menu, labels, and the sub-parameters a
+  puppet binds); the display name is not a PortableControl field
+  but the component's label. The MenuSource field (a
+  SubmenuSource: child items or a menu asset; another object's
+  children is the separate menuSource_otherObjectChildren
+  field), the label (empty is meaningful: Writing menus), and the
   automatic-creation flags isSynced, isSaved, isDefault, and
   automaticValue (Writing menus, Automatic parameter creation). A
   toggle and a button over
   the same parameter differ only in the control type and value semantics,
   so build both from one description rather than duplicating the wiring.
 - ModularAvatarMenuGroup: a container with no control of its
-  own; the ModularAvatarMenuItems on its child GameObjects are
+  own, and a targetObject naming where its items are installed;
+  the ModularAvatarMenuItems on its child GameObjects are
   installed into the menu the group itself is installed into.
   It groups several generated controls under one GameObject
   without a submenu or a menu asset.
@@ -75,14 +82,16 @@ runs after Modular Avatar.
 
 ## Reactive Components
 
-MA's reactive system turns declarative components into generated animation
-at build time; its mesh-processing members are instead evaluated into
-the mesh during the same processing (Manipulation Techniques). For the per-target techniques (objects, blendshapes, shader
-parameters) and the choice between emitting a reactive component and
-generating the animation manually, see Manipulation Techniques. The base type is `ReactiveComponent : AvatarTagComponent`
+MA's reactive system turns declarative components into generated
+animation at build time; its mesh-processing members are instead
+evaluated into the mesh during the same processing (Manipulation
+Techniques). For the per-target techniques (objects, blendshapes,
+shader parameters) and the choice between emitting a reactive
+component and generating the animation manually, see Manipulation
+Techniques. The base type is `ReactiveComponent : AvatarTagComponent`
 (Modular Avatar Runtime/ReactiveComponent.cs); the built-in concrete
-components include ModularAvatarObjectToggle, ModularAvatarShapeChanger,
-ModularAvatarMaterialChanger, ModularAvatarMaterialSetter,
+components include ModularAvatarObjectToggle,
+ModularAvatarShapeChanger, ModularAvatarMaterialSetter,
 ModularAvatarMaterialSwap, ModularAvatarMeshCutter and
 ModularAvatarReactiveMove.
 
@@ -111,68 +120,111 @@ Rules for a plugin working alongside or on top of them:
 
 ## Preview
 
-NDMF has a preview system (namespace nadena.dev.ndmf.preview) that renders
-avatar effects in the editor without a build:
+Modular Avatar's preview is built on the Non-Destructive Modular Framework (NDMF) preview system (Preview): MA ships preview filters
+for five of its Reactive Components (ObjectSwitcherPreview for Object
+Toggle, ShapeChangerPreview, ReactiveMovePreview, MeshDeleterPreview,
+and MaterialSetterPreview, under Editor/ReactiveObjects; Material Swap
+and Mesh Cutter have no dedicated filter), registered with
+PreviewingWith on its own passes, plus filters for Scale Adjuster,
+Blendshape Sync, and Remove Vertex Color. An effect expressed as one
+of those components is visible in the editor with no extra work
+(Preview, The preview story decision).
 
-- A preview is an `IRenderFilter`: `GetTargetGroups(ComputeContext)`
-  returns the RenderGroups (sets of renderers processed together) it wants
-  to affect, `Instantiate(...)` returns an `IRenderFilterNode` that applies
-  the visual change to proxy renderers, and `IsEnabled(ComputeContext)`
-  gates it. Set `CanEnableRenderers` when the filter may enable otherwise
-  disabled renderers.
-- Modular Avatar ships one preview filter per reactive component
-  (ObjectTogglePreview, ShapeChangerPreview, ReactiveMovePreview,
-  MeshDeleterPreview, and others under Editor/ReactiveObjects), so effects
-  expressed as reactive components are visible in the editor with no extra
-  work.
-- Decide the preview story for every visible effect a product generates
-  (SKILL.md, Design Decisions). In order of preference: express the effect
-  as an MA reactive component and inherit MA's preview; implement an
-  IRenderFilter for the product's component; or state explicitly that
-  the product has no preview. "No preview" is
-  a legitimate choice for non-visual output (audio, parameter driving),
-  but it is a choice to state, not a default to fall into.
-- Preview code runs outside the build, repeatedly, on the live scene: it
-  must not mutate the author's objects. Work on the proxy renderers and
-  materials the filter is given, and dispose of anything created in the
-  node's Dispose.
-- Three failure modes produce a preview that does nothing while
-  raising no error:
-  - The proxy renderer is re-copied from the original every frame
-    before the filter chain runs, so a material assigned only in
-    Instantiate or Refresh is reverted on the next frame. A filter
-    that swaps materials must re-apply the already-computed material
-    references in the node's OnFrame; creating material instances
-    there is what the OnFrame guidance prohibits, not re-assignment.
-  - GetTargetGroups must return only MeshRenderer and
-    SkinnedMeshRenderer. If even one returned renderer is a type the
-    proxy system cannot replace (ParticleSystemRenderer,
-    TrailRenderer, LineRenderer, ...), NDMF discards ALL of the
-    filter's groups, for every avatar, with only a console error.
-    The discarded result is cached, so the filter's preview stays
-    empty for the rest of the session.
-  - Reactivity is registered only by queries made through the
-    ComputeContext (GetAvatarRoots, GetComponent(s)InChildren,
-    Observe). A lookup done with a plain Unity API inside
-    GetTargetGroups is invisible to the pipeline, so later edits
-    never recompute the preview. This includes finding the filter's
-    own settings component: locate it through the context, because
-    the avatar-root list itself does not change when a component is
-    added to an existing root.
-- When a filter's observed state is plain data rather than
-  components — a SerializeReference tree or another data class
-  the filter reads through the context — invalidation works from
-  compared values: give the data exact value equality and a deep
-  Clone(), or an edit that leaves the compared value equal
-  registers as no change and the preview goes stale.
-- Observation of a Unity Object through the ComputeContext fires
-  only for changes recorded in the Undo system; a change that is
-  not recorded does not invalidate. A filter whose node clones
-  from source assets therefore observes every input of the
-  clone — the target renderers and the source material in each
-  of their slots, not only its own component and the assets it
-  generated — or an edit to a source material, or a material
-  swapped into a slot, leaves the stale clone in place. Where a
-  change can reach a source without an observed event, key the
-  clone on a fingerprint of its inputs: the source's identity
-  and a snapshot of its serialized properties.
+The boundary of the inheritance: only what an MA component
+expresses is previewed. A transformation the plugin's own pass
+performs — a mesh rewrite, a bone change, a generated object —
+has no MA filter and needs the plugin's own IRenderFilter or an
+explicit no-preview decision. MA's Fit Preview Window and its
+menu preview are editor surfaces for the author, not plugin
+API, and nothing a plugin emits is previewed through them.
+
+## Generating Modular Avatar components: consumer rules
+
+- A ModularAvatarPlatformFilter the plugin generates in
+  Generating or later is silently ignored. MA's
+  PlatformFilterPass runs first in Resolving, so a filter
+  emitted after that point is never evaluated and the object
+  it was meant to remove stays; only a filter emitted in
+  Resolving, ordered before MA, is evaluated. Platform-
+  dependent removal is done by the plugin's own pass reading
+  BuildContext.PlatformProvider (Framework, Platform declaration).
+- Every field of a generated MA component is set explicitly.
+  AddComponent applies the field initializers; a component
+  created in the Inspector can carry different values where the
+  editor or a Reset method supplies them, and the difference is
+  invisible in code review. A field left at its initializer
+  because the design wants the Inspector default is a silent
+  defect; the PortableControl of a generated Menu Item is the
+  standing example.
+- A generated Menu Item that creates its parameter
+  automatically declares the parameter's initial value on the
+  declaration side: isDefault on the Menu Item fixes the value
+  the parameter starts at — the item's own value, or the value
+  automaticValue allocates when that is set. When several items
+  share the parameter, the allocator takes the first isDefault
+  item without automaticValue in hierarchy order; marking more
+  than one isDefault does not make the last one win. A non-zero
+  default declared on a ModularAvatarParameters entry for the
+  same parameter takes precedence over the Menu Item's; a
+  declared default of 0 does not override a manual isDefault,
+  and for an MA-generated declaration the menu-derived default
+  updates the existing declaration instead. Setting only the menu
+  control's value changes what selecting the item writes, not
+  what the avatar starts with, and the avatar then starts in
+  the opposite state from the one the menu shows. This applies
+  to the automatically created parameter; a parameter that
+  already exists keeps its own default.
+- A prefab shipped with the product carries MA version tags
+  (MA 1.18.0 and later): the version that last updated the
+  prefab and the minimum MA version it requires, recorded on
+  its AvatarTagComponents. A prefab authored against a newer
+  MA than the product's declared range warns on import in an
+  older project. Author shipped prefabs with the oldest MA in
+  the declared range, never with a prerelease, and after
+  deliberately re-authoring one, refresh the tags through MA's
+  Reset version information rather than editing them by hand.
+- The width of a parameter a generated Menu Item creates
+  automatically is decided by MA, not by the generator: with
+  VRChat SDK 3.11.0-beta.1 or later, for an Int parameter the
+  allocator starts from the minimum bit width and widens only
+  until the largest value any item writes fits; on earlier SDK
+  versions an automatically created Int is always 8 bits.
+  A generator that needs a specific width declares the
+  parameter on a ModularAvatarParameters entry instead of
+  relying on automatic creation; a width assumed from the
+  number of menu choices, rather than from the values written,
+  under-allocates when the values are sparse.
+- Reference fields on MA components are AvatarObjectReference,
+  not a direct Transform reference: the value carries a
+  referencePath relative to the avatar root and a serialized
+  targetObject. Construct it from the target GameObject after
+  the target is parented under the avatar root, so the path is
+  computed from the final hierarchy; constructing it before
+  parenting leaves referencePath null, and later parenting does
+  not repair it. A set path alone resolves by path lookup; an
+  empty path resolves to nothing, with no error at generation
+  time.
+- Several MA components carry DisallowMultipleComponent. Generating a
+  second one on the same GameObject makes AddComponent return null,
+  and code that does not check the return value silently emits
+  nothing. Before generating, check for an existing component of the
+  type and either reuse it or place the generated one on its own
+  object; which types carry the attribute is read from the MA source
+  at generation time.
+- The final name of an internal parameter, and of a parameter
+  MA renames automatically, is derived from the hierarchy path
+  of the declaring object: the name gains a hash of that path.
+  Generated animation and
+  generated code never assume the final name; they reference
+  the parameter through the declaring component, or declare
+  the parameter explicitly with a name the generator owns.
+- Which fields differ between the AddComponent and Inspector forms is
+  found per component type, by measurement, not by a table kept here:
+  create the component once in the Inspector and once with
+  AddComponent, and diff the serialized fields. Field initializers run
+  in both cases; values an editor or a Reset method supplies run only
+  in the Inspector case, which is where the difference comes from. The
+  diff does not narrow the rule above: every field is set explicitly,
+  because the set of differing fields changes with the MA version, and
+  code that sets only the fields a past diff found differing breaks on
+  that change.

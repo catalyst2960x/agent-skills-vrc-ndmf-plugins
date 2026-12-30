@@ -16,7 +16,7 @@ Contents:
 
 ## Why AAO warns about unknown components
 
-- AAO runs near the end of the build (NDMF Optimizing phase) and
+- AAO runs near the end of the build (the Non-Destructive Modular Framework, NDMF, Optimizing phase) and
   garbage-collects components and objects: it keeps what is used
   and removes what is not. To do that safely it must know every
   component present on the avatar at that point.
@@ -54,12 +54,15 @@ AAO uses it internally for most of its own components.
 For a component that must remain on the avatar after AAO runs
 (runtime components, or components a later pass still needs):
 
-- Add an asmdef reference to
-  `com.anatawa12.avatar-optimizer.api.editor`. To avoid a hard
-  dependency on AAO, gate the code with a version define for the
-  range [1.6, 2.0) — the API did not exist before 1.6.0 and may
-  break compatibility at 2.0.0; use a tighter lower bound (for
-  example [1.7, 2.0)) when a newer API is used.
+- Put the registration in its own Editor assembly that references
+  `com.anatawa12.avatar-optimizer.api.editor`, and gate that
+  assembly with a version define for the range [1.6, 2.0) listed
+  in its defineConstraints — an asmdef reference is not
+  conditional, and #if cannot gate a reference, so the separated
+  assembly form (P-22) is what avoids a hard dependency on AAO.
+  The API did not exist before 1.6.0 and may break compatibility
+  at 2.0.0; use a tighter lower bound (for example [1.7, 2.0))
+  when a newer API is used.
 - Define a `ComponentInformation<T>` subclass marked
   `[ComponentInformation(typeof(YourComponent))]`, inside
   `#if AVATAR_OPTIMIZER && UNITY_EDITOR`.

@@ -51,6 +51,11 @@ public class PureLogicTests
     {
         Assert.AreEqual(1.0, Remap.Convert(double.PositiveInfinity, 0, 1, -1, 1));
         Assert.AreEqual(-1.0, Remap.Convert(double.NegativeInfinity, 0, 1, -1, 1));
+        // Signed zero and NaN inputs return the defined result,
+        // never a non-finite contamination.
+        Assert.AreEqual(-1.0, Remap.Convert(-0.0, 0, 1, -1, 1));
+        var nan = Remap.Convert(double.NaN, 0, 1, -1, 1);
+        Assert.IsFalse(double.IsNaN(nan) || double.IsInfinity(nan));
     }
 
     // LOGIC-02: a seeded random insertion sequence preserves the invariant after every step.

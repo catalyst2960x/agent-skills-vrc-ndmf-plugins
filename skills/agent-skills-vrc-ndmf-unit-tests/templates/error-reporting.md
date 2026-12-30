@@ -79,6 +79,21 @@ public class ErrorReportingTests : PluginTestBase
         RequireLayer(fx, "NDMFComponent [Target]");
         AssertLayerAbsent(fx, "NDMFComponent [Target] (2)");
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError),
+            ReportSummary(errors));
+
+        // The same target twice inside one component reports
+        // the same way.
+        var singleRoot = CreateMinimalAvatar();
+        var singleTarget = CreateChild(singleRoot, "Target");
+        var single = CreateChild(singleRoot, "Toggle").AddComponent<NDMFComponent>();
+        single.Target = singleTarget;
+        single.ExtraTargets = new[] { singleTarget };
+
+        var singleBuilt = Build(singleRoot, out var singleErrors);
+        RequireLayer(FindFxController(singleBuilt), "NDMFComponent [Target]");
+        Assert.IsTrue(singleErrors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal),
+            ReportSummary(singleErrors));
     }
 }
 ```

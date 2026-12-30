@@ -5,7 +5,7 @@ layers, built-in animator parameters, state behaviour semantics, allowed
 components, and the parameters that VRChat components themselves write.
 Where this file states a requirement or a definition, the requiring party
 is the VRChat avatar SDK, SDK3A: these are SDK3A requirements and
-definitions, not conventions of NDMF, Modular Avatar, or this skill.
+definitions, not conventions of Non-Destructive Modular Framework (NDMF), Modular Avatar, or this skill.
 Facts are those of the VRChat documentation at creators.vrchat.com
 (URLs per section). These pages describe the live platform, not an SDK version:
 re-check the page when behaviour seems to have moved, and verify C#
@@ -35,7 +35,7 @@ Source: https://creators.vrchat.com/avatars/animator-parameters/
 
 These parameters are SDK3A definitions: VRChat maintains them on every
 SDK3 avatar. They are read-only
-(they cannot be set from the Expressions Menu, by OSC, or by a
+(they cannot be set from the Expressions Menu, by Open Sound Control (OSC), or by a
 parameter driver), they are used by adding them to a controller, they
 do not need an Expression Parameters entry, and they do not consume the
 custom parameter budget (Expression Parameters and Expressions Menu). Generated conditions
@@ -76,9 +76,44 @@ Avatar scaling group: `ScaleModified` (Bool), `ScaleFactor` (Float),
 `EyeHeightAsPercent` (Float, 0.2–5.0 m mapped to 0–1).
 
 Custom parameters, for contrast: at most 8192 total per avatar (synced
-and unsynced); cross-platform (PC/Quest) sync matches parameters by
-their position in the Expression Parameters list and their type, not
-by name — use the same asset for both platform uploads.
+and unsynced). Cross-platform (PC/Quest) sync matches the two
+uploads' Expression Parameters against each other, and the
+matching rule depends on the SDK the uploads were made with:
+uploads from VRChat SDK 3.11.0 and later match by parameter
+name; earlier uploads match by position in the Expression
+Parameters list and by type, not by name. Modular Avatar
+gates its own handling on the SDK 3.11.0-beta.1 define. The
+identical-set construction below holds under either regime,
+which is why it is the rule rather than reliance on either
+one. Which regime a
+mixed pair — one upload made with an earlier SDK, the other
+with 3.11.0 or later — falls under is not something the
+plugin can decide or observe, so the plugin does not rely on
+either regime: it satisfies both at once by construction.
+The parameter set, the names, and the order are identical
+for every build target, and generated names are deterministic
+— derived from the configuration, never from a counter, a
+hash of object identity, or anything else that can differ
+between the two builds. The order is fixed by the generator,
+not inherited from a traversal of a hierarchy that can differ
+per platform: where declarations are merged in hierarchy
+order, the generator places its declarations so that the
+merged order is the same on every target, or it does not
+claim positional compatibility and the declared SDK range
+starts at 3.11.0 (Framework, Backward compatibility). The
+determinism rule binds synced Expression Parameters; an
+animator-only proxy name or a serial suffix on a name that is
+never synced is outside it. The
+silent failures are a parameter emitted only for one build
+target, an order that follows scene traversal of a hierarchy
+that differs per platform, and a generated name that changes
+between builds: under position matching each shifts every
+following parameter's synced value onto the wrong parameter,
+and under name matching the renamed parameter simply never
+syncs. Using the same Expression Parameters asset for both
+platform uploads satisfies the rule for authored parameters;
+generated parameters satisfy it only through the determinism
+above.
 
 Parameter name form: the platform's own names — every built-in above
 and the aliased defaults VRCEmote and VRCFaceBlendH/V — are single
@@ -434,15 +469,17 @@ Material Contact (Path 2).
   translate it on the wearer's client into a synced parameter (a
   Parameter Driver writing a synced destination) and let the other
   clients react to that.
-- Synced Expression Parameters travel as a packed stream in list
-  order, not by name: the sender serializes its synced values in the
-  order of its Expression Parameters, and each receiver unpacks them
-  against the order of the avatar it actually sees — a platform
-  variant or a fallback may be a different avatar. Cross-variant
-  consistency therefore depends on the synced parameters' order and
-  total bit count, not their names. Modular Avatar merges
-  declarations in hierarchy order, so placement order is part of
-  sync compatibility.
+- Synced Expression Parameters travel as a packed stream. How a
+  receiver matches them against the avatar it actually sees — a
+  platform variant or a fallback may be a different avatar —
+  depends on the SDK the uploads were made with: from VRChat
+  SDK 3.11.0 the matching is by parameter name; before that the
+  sender's list order and types are matched positionally, so
+  cross-variant consistency depends on the synced parameters'
+  order and total bit count. Modular Avatar merges declarations
+  in hierarchy order, so placement order is part of sync
+  compatibility under the positional regime, and identical
+  names and order satisfy both (Custom parameters, above).
 - Synced custom parameters are interpolated on remote clients
   between updates. The interpolation covers custom parameters
   only; the built-in parameters follow their own synchronization,

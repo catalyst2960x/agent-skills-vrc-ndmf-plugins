@@ -21,6 +21,12 @@ itself instead of documenting it as a setup step.
 - The definition matches the semantics the feature needs: for a
   selection index, Int, synced, saved, with an explicit default
   of 0.
+- An existing entry of the same name is the author's definition
+  and is left alone: guaranteeing means the name is defined,
+  not that the plugin's definition replaces the author's. A
+  same-name entry with a different type or sync setting is a
+  contention the plugin reports (NonFatal) rather than
+  silently overriding.
 
 ## Skeleton
 
@@ -37,6 +43,8 @@ if (expressionParameters.Count > 0)
                      ?? ctx.AvatarRootObject.AddComponent<ModularAvatarParameters>();
     foreach (var name in expressionParameters)
     {
+        if (parameters.parameters.Any(p => p.nameOrPrefix == name))
+            continue; // the author's definition stands
         parameters.parameters.Add(new ParameterConfig
         {
             nameOrPrefix = name,

@@ -59,7 +59,9 @@ Build the list in this order:
    parameter is not registered there. Other fields in general
    exclude them as well, unless the field can consume an
    animator-only parameter.
-5. Collapse duplicates by `EffectiveName` to one entry.
+5. Collapse duplicates by the pair of `Namespace` and
+   `EffectiveName` to one entry (Parameters, Getting the
+   build-time parameter set).
 6. Sort the entries by name, with an ordinal comparison.
 
 Presentation:

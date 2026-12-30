@@ -1,4 +1,4 @@
-# NDMF Plugin Cheatsheet
+# Non-Destructive Modular Framework (NDMF) Plugin Cheatsheet
 
 Quick reference. This file is the canonical home of three things: the
 plugin skeleton, the assembly tables, and the package.json tables.
@@ -26,7 +26,6 @@ public class MyPlugin : Plugin<MyPlugin>
     {
         InPhase(BuildPhase.Generating)
             .BeforePlugin("nadena.dev.modular-avatar")
-            .BeforePlugin("com.anatawa12.avatar-optimizer")
             .Run("MyPass", Pass);
 
         InPhase(BuildPhase.Transforming)
@@ -61,12 +60,16 @@ before MA.
 
 The asmdefs carry the Editor/player boundary, the assembly identity that
 InternalsVisibleTo and versionDefines address, and the package's explicit
-reference graph; P-01 in the Procedure Index states the consequences of
-skipping them. One asmdef per assembly. The minimum split is Runtime / Editor; split
+reference graph; Framework (Package and assembly shape) states the
+consequences of skipping them. One asmdef per assembly. The minimum split is Runtime / Editor; split
 further only when a part needs its own references or visibility (for
 example parameter providers in their own Editor assembly, or a separate
 assembly for shared collections/utilities). Every asmdef also gets a
-.meta, like every other file.
+.meta, like every other file. An asmdef reference is not
+conditional: a reference to an assembly that is not installed fails
+compilation of the whole referencing assembly, and #if cannot gate a
+reference; optional integrations are separated into their own
+assembly instead (P-22).
 
 | Assembly | References |
 | --- | --- |
@@ -130,12 +133,27 @@ Case 2, NDMF + Modular Avatar:
 }
 ```
 
+The lower bounds above are the minimum shape, not a promise:
+raise each bound to the floor of the newest API the plugin
+actually uses (Framework, Version floors), and to what the
+declared Modular Avatar range itself requires of NDMF. A plugin
+using SDK 3.10.6-or-later parameter fields or 3.11.0 matching
+declares that SDK floor instead of 3.5.x; Modular Avatar
+gates 3.11.0 matching on the 3.11.0-beta.1 define, so a
+range that must include the beta says so. The same raising applies
+to Modular Avatar APIs newer than the 1.9.10 shape —
+ReactiveMove and the advanced Expression Parameter fields
+(1.19.0), Mesh Cutter (1.14.0), Material Swap and the
+ShapeChanger threshold (1.13.0) — whose floors are read from
+MA's changelog at declaration time (Framework, Backward compatibility), not from this
+table.
+
 Of the framework dependencies, no other appears in either case.
 Declare exactly the case the design chose. The com.vrchat.avatars
 entry is the platform, not a case: it is identical in both cases,
 its version takes the SDK's current Breaking version with x for the
 Bump version, and a package that uses the SDK's public APIs declares
-it (VPM Packaging).
+it (VRChat Package Manager (VPM) Packaging).
 
 ## Pass checklist
 
@@ -164,6 +182,6 @@ Run each item through its procedure; the steps and traps live there.
 - Menus and parameters — budget, collision rules, provider requirement,
   menu limits, installer and hierarchy routes: Expression Parameters and Expressions Menu.
 - Property bindings for generated clips: Manipulation Techniques.
-- Preview — the IRenderFilter contract and the decision order: Modular
-  Avatar Integration (Preview); procedure P-21.
+- Preview — the IRenderFilter contract and the decision order:
+  Preview; procedure P-21.
 - Audit and delivery: P-24 (Procedure Index).

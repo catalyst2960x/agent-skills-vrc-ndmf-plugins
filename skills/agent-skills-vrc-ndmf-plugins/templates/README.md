@@ -1,12 +1,11 @@
 # Templates
 
 Worked sample code for mechanisms the references state as rules.
-Each file is self-contained: the situation it applies to, then the
-code, tagged at the top of each block with where the code runs (a
+Each file states the situation it applies to, then the code,
+tagged at the top of each block with where the code runs (a
 runtime component, an Editor pass or generator, an inspector, a
-shader). The code was written for these samples from the
-mechanism descriptions and the implementations they record,
-trimmed to the mechanism.
+shader). Helpers a file uses but does not define are the
+product's own; the file says what each must do.
 
 | File | Content |
 | --- | --- |

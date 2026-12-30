@@ -14,12 +14,25 @@ The samples run against document-local stand-ins:
 on a VRChat avatar (it generates its layer) and statically
 applied on a generic avatar (it sets its target's active
 state on the built root directly, generating no layer); and
-`NDMFVrchatOnlyComponent`, filtered to the VRChat platform,
+`NDMFVrchatOnlyComponent`, filtered to the VRChat platform
+by the plugin's own platform check (it runs on all platforms
+and reports Information off VRChat — a plugin that instead
+declares RunsOnPlatforms for VRChat only does not run at all
+on generic, and its case asserts absence with no report),
 which generates its layer there and, off the platform, is
-skipped with an Information report. The generic fixture
+skipped with an Information report. A Modular Avatar
+Platform Filter is a different mechanism — it destroys the
+filtered object, and mixed include/exclude is an Error from
+Modular Avatar — and is not this stand-in. The generic fixture
 marks the root with the framework's own avatar root
-component instead of the VRChat descriptor; which root a
-fixture carries is the platform switch.
+component (NDMFAvatarRoot, nadena.dev.ndmf.runtime.components)
+instead of the VRChat descriptor, and the build is run for
+the generic platform explicitly. The root component alone is
+not the platform switch: a plugin without a platform
+declaration (RunsOnAllPlatforms or RunsOnPlatforms naming the
+generic platform) does not run on a generic build at all, so
+these cases premise the declaration, and a case for its
+absence asserts that nothing ran.
 
 ## Skeleton
 
@@ -28,6 +41,8 @@ fixture carries is the platform switch.
 // Stand-ins to implement (document-local; contracts in the introduction): NDMFPlatformComponent, NDMFVrchatOnlyComponent
 using System.Linq;
 using nadena.dev.ndmf;
+using nadena.dev.ndmf.platform;
+using nadena.dev.ndmf.runtime.components;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -58,7 +73,7 @@ public class PlatformVariantTests : PluginTestBase
         var builtVrchat = Build(vrchat, out _);
         RequireLayer(FindFxController(builtVrchat), "NDMFPlatformComponent [Target]");
 
-        var builtGeneric = Build(generic, out _);
+        var builtGeneric = Build(generic, GenericPlatform.Instance, out _);
         Assert.IsTrue(builtGeneric.transform.Find("Target").gameObject.activeSelf);
     }
 
@@ -79,9 +94,9 @@ public class PlatformVariantTests : PluginTestBase
         RequireLayer(FindFxController(builtVrchat), "NDMFVrchatOnlyComponent [Target]");
         Assert.IsFalse(vrchatErrors.Any(e => e.TheError.Severity == ErrorSeverity.Information));
 
-        var builtGeneric = Build(generic, out var genericErrors);
+        var builtGeneric = Build(generic, GenericPlatform.Instance, out var genericErrors);
         Assert.IsTrue(genericErrors.Any(e => e.TheError.Severity == ErrorSeverity.Information));
-        Assert.IsFalse(genericErrors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(genericErrors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
         Assert.IsFalse(builtGeneric.transform.Find("Target").gameObject.activeSelf);
     }
 }

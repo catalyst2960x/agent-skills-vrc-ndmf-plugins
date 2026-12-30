@@ -17,12 +17,15 @@ and ND in particular — cannot be guessed from the
 abbreviation, and PASS reads as a verdict where it means
 component processing.
 
-Cases are picked by the plugin's type. A generating plugin
-(one that generates AnimatorControllers or menus) takes BASE,
-PASS, GEN, ERR, ORD, ND. A parameter-supplying plugin adds
-PARAM. A reactive plugin adds PREV. A mesh-processing plugin
-adds MESH and HIER. An editor-support plugin adds EDIT. PLAT
-and LOGIC apply per feature.
+Cases are picked by the plugin's type. Every plugin takes
+BASE, PASS, ERR, ND. A generating plugin (one that generates
+AnimatorControllers) adds GEN and ORD. A parameter-supplying
+plugin adds PARAM. A reactive plugin adds PREV. A
+mesh-processing plugin adds MESH and HIER. A menu-generating
+plugin adds MENU. A hierarchy-restructuring plugin adds
+HIER. An editor-support plugin adds EDIT. PLAT and LOGIC
+apply per feature. A plugin of several types takes the
+union of its types' categories.
 
 ## BASE — the test base itself
 
@@ -53,8 +56,9 @@ and LOGIC apply per feature.
   valid ones generate, the unset one only reports, and every
   source component is removed. One failure stops nothing else.
 - PASS-06 (Required) Serialized data carrying null
-  elements and out-of-range enum values is sanitized and
-  processed without an exception. The degenerate form the
+  elements and a null array is processed without an exception;
+  an out-of-range enum value is not sanitized input but an
+  invalid value, handled as PASS-03. The degenerate form the
   case uses is the one that reaches the plugin: a null
   element in an array of an embedded serializable class is
   materialized as a default instance by the build copy and
@@ -109,7 +113,7 @@ and LOGIC apply per feature.
 
 - PARAM-01 (Required for supplying plugins) A supplied
   parameter is present while the component is effective and
-  absent when it is disabled (for example by generated MA
+  absent when it is disabled (for example by generated Modular Avatar (MA)
   components already present). Both sides are cases.
 - PARAM-02 (Required for supplying plugins) The supplied
   parameter's type, default, sync, and persistence match the
@@ -145,19 +149,24 @@ and LOGIC apply per feature.
 - PARAM-10 (Recommended) When Expression Parameters, the
   FX controller, and a provider disagree on a default, the
   same default wins under both processing orders.
+- PARAM-11 (Required for supplying plugins) The declaration
+  carries the full sync shape — WantSynced, IsAnimatorOnly,
+  IsHidden, DefaultValue, and for a numeric parameter
+  NumericBitWidth, Signedness, and LerpDuration — so budget
+  accounting from the declaration matches the written asset
+  (agent-skills-vrc-ndmf-plugins, Parameters, Declaring
+  parameters).
 
 ## ERR — error reporting
 
 - ERR-01 (Required) The three problem classes report at
-  their fixed severities: unset is Information, set-but-
-  invalid and contention are NonFatal, and no case produces
-  an Error. The plugin never stops the build.
+  the severities the contract fixes (Test Infrastructure,
+  Capturing reports), and no case produces an Error or an
+  InternalError. The plugin never stops the build.
 - ERR-02 (Required) Each report is identifiable by its
-  source: the captured context exposes the reporting plugin
-  and pass, and the case asserts them. Context objects
-  attached when reporting appear in the build report window
-  but are not retrievable from the captured context, so a
-  case does not assert on them.
+  source: the case asserts the reporting plugin and pass the
+  captured context exposes (Test Infrastructure, Capturing
+  reports).
 - ERR-03 (Required when applicable) Two components driving
   one target report NonFatal, and the winner is the designed
   one; the same target twice inside one component reports the
@@ -225,6 +234,13 @@ and LOGIC apply per feature.
   through shared references.
 - PREV-04 (Required) Toggling the preview leaves the
   scene's original values unchanged.
+- PREV-05 (Required for reactive plugins) The case runs
+  PropCacheDebug.InvalidateAllCaches() before driving the
+  filter, covers OnFrame re-application after a proxy reset,
+  and excludes unsupported renderer types from the target
+  groups — the failures a single Instantiate assertion cannot
+  see (agent-skills-vrc-ndmf-plugins, Preview, Testing a
+  preview).
 
 ## PLAT — platform and runtime
 
@@ -233,11 +249,21 @@ and LOGIC apply per feature.
   statically applied on generic) shows the designed form on
   both platforms; the difference itself is the case.
 - PLAT-02 (Required when applicable) A platform-filtered
-  component is disabled off its platform and effective on it;
-  mixed include/exclude produces the designed report.
+  component is disabled off its platform and effective on it.
+  The form depends on whose filter it is: the plugin's own
+  platform check reports Information and skips; a Modular
+  Avatar Platform Filter destroys the filtered object in
+  Resolving, and mixed include/exclude filters on one object
+  produce an Error from Modular Avatar — a case asserting no
+  Error anywhere cannot carry that fixture, and the expected
+  report is Modular Avatar's, not the plugin's.
 - PLAT-03 (Recommended) PlayMode is a final check on
   representative cases whose structure editor tests already
-  fixed; structure is not re-verified there.
+  fixed; structure is not re-verified there. It is not part
+  of the required set and does not enter the suite's
+  completion condition (SKILL.md, Static scope): a PlayMode
+  failure is a finding about runtime behaviour, triaged
+  separately from the static cases.
 
 ## MESH — mesh processing
 

@@ -29,6 +29,14 @@ operation below is an assembly of those three facts.
 - Every parameter the construction touches is declared Float
   (a 1D blend tree's blend parameter must be Float), default 0
   unless it is `One` or a hidden constant.
+- Generated names (`One`, the hidden constants, and every
+  intermediate output) are checked against the build-time
+  parameter set, not only against the generated controller: a
+  name the author or another product already declares as an
+  Expression Parameter would be driven by the arithmetic and
+  fight its owner. A collision renames the generated parameter
+  with the product's own prefix; the fixed names in this
+  template are examples, not names to emit as-is.
 - An input is described by (parameter name, min, max): the range
   the 1D trees interpolate over.
 - Operations that are pure sums collect their children into one

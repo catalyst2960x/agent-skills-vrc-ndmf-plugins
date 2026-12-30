@@ -1,8 +1,8 @@
 # Error Reporting Reference
 
-How a plugin reports build problems through NDMF's ErrorReport, and
-the policy that assigns a severity to each defect validation finds.
-The parameter set validation reads is specified in Parameters.
+How a plugin reports build problems through Non-Destructive Modular Framework (NDMF)'s ErrorReport, and the policy that assigns a severity
+to each defect validation finds. The parameter set validation reads is
+specified in Parameters.
 
 ## Validation policy
 
@@ -19,8 +19,20 @@ The parameter set validation reads is specified in Parameters.
   contention with another component, are reported with severity
   NonFatal. A build stops only from outside the plugin, through
   the framework or the platform.
-- Validate per component, and keep generating the rest: a defect in one
-  component must not take down unrelated components on the same avatar.
+- Validate per component, and keep generating the rest: a defect in
+  one component must not take down unrelated components on the same
+  avatar. Processing is isolated per component for the same reason: an
+  exception thrown while processing one component is caught at that
+  component, reported NonFatal with the exception's type and message,
+  and only that component is skipped — its partial output discarded,
+  so nothing half-written remains — while the remaining components
+  generate. Without it, one exception fails the whole pass and leaves
+  the remaining components unprocessed and their source components in
+  place. What isolation cannot cover is a generated Modular Avatar
+  component that MA's own pass then rejects: that Error comes from MA,
+  outside the plugin's severity assignment, and is prevented at
+  generation time by validating the fields being emitted (Modular
+  Avatar Integration, consumer rules), not caught afterwards.
 - Parameter names are not validated (SKILL.md, Loose coupling to
   referenced sets): a condition naming a parameter absent from the
   build-time set is not a defect, draws no report, and does not
@@ -29,18 +41,16 @@ The parameter set validation reads is specified in Parameters.
   target — the object or component it points at, not an input of
   its own — is unset or absent on this avatar, or whose settings
   do not apply to the avatar's current state, is skipped silently
-  and draws no report. Validation reports defects in what the author
-  configured, not the absence of something the configuration
-  might have applied to.
-- Sanitize before validating (P-04): validation, generation and name
-  collection all read the sanitized arrays, never the raw ones.
+  and draws no report.
+- Sanitize before validating (P-04): validation, generation and
+  name collection all read the sanitized arrays, never the raw
+  ones.
 - An enum value outside its declared range — reachable through
   serialized data the inspector never produced — is a set-but-invalid
-  value and is reported NonFatal. The handling takes one of two
-  forms. Where the value selects a mode of the component's own
-  processing, sanitize it to the field's declared default and
-  continue. Where the value decides what is generated, do not
-  substitute a default: skip the item, because generating a
+  value and is reported NonFatal. Where the value selects a mode of
+  the component's own processing, sanitize it to the field's declared
+  default and continue. Where the value decides what is generated, do
+  not substitute a default: skip the item, because generating a
   different item than the one configured would hide the defect.
 
 ## Reporting with ErrorReport
@@ -50,8 +60,9 @@ The parameter set validation reads is specified in Parameters.
   author can click through to the offending component. Debug.Log is not a
   reporting channel (SKILL.md NEVER #1).
 - The error type derives from `SimpleError`. Its abstract members are
-  Localizer, TitleKey and Severity; TitleSubst, DetailsKey, DetailsSubst
-  and FormatHint are virtual and overridable. (Re-check the members
+  Localizer, TitleKey and Severity; TitleSubst, DetailsKey,
+  DetailsSubst, HintKey and HintSubst are virtual and overridable,
+  defaulting to keys derived from TitleKey. (Re-check the members
   per version.)
 - To display a literal message without a localization asset, use a
   passthrough Localizer: constructed for one language whose single lookup

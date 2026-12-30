@@ -1,7 +1,7 @@
 # Inspectors and Drawers Reference
 
 How the inspector of a plugin's component is structured and
-presented. An inspector for an NDMF plugin edits a declaration:
+presented. An inspector for a Non-Destructive Modular Framework (NDMF) plugin edits a declaration:
 the component on the author's avatar states what the build will
 generate, apply, or drive, and every effect materializes later,
 on the build copy. That split decides what the inspector does
@@ -10,7 +10,7 @@ follow from it. Letting the author configure parameters without
 typing names from scratch is Expression Parameter Input; this
 reference covers the inspector around those fields.
 
-The inspectors and drawers this reference describes are IMGUI. A
+The inspectors and drawers this reference describes are Immediate Mode GUI (IMGUI). A
 UIElements inspector is a different form — it builds a visual
 tree and binds it to the serialized object instead of drawing
 controls — and is outside this reference's scope; a UIElements

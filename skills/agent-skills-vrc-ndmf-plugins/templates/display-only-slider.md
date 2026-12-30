@@ -37,11 +37,31 @@ an external change never touches the player's value.
   through installers: an item with no installer anywhere on
   the avatar is never installed into the built menu, so the
   item alone does not reach the menu.
+- The displayed parameter is a Float in [0, 1]: a Radial
+  Puppet binds a Float sub-parameter and displays it over
+  that range. A Bool or Int source, or a Float whose range
+  exceeds [0, 1], is normalized into a display parameter in
+  that range by the copy layer before the wheel binds it;
+  binding the source directly displays a clamped or
+  type-converted value.
 - The displayed name is declared as an expression parameter
-  (Float), so the menu can bind it. When the value is derived
-  on each client — the usual case for a meter — the
-  declaration is local-only: syncing a derived value would pay
-  for the copy and fight its derivation.
+  (Float), so the menu can bind it — in the copy form, where
+  the plugin owns the display parameter. In the
+  platform-derived form the name is the platform component's
+  own parameter, already declared by that component with its
+  own type: declaring it again as Float contends with the
+  platform declaration and can change the parameter's type,
+  so that form declares nothing and binds the name as it
+  stands, which requires the derived parameter to already be
+  a Float in [0, 1]; a derived Bool or Int goes through the
+  copy form's normalization instead. When the value is derived
+  on each client — the usual case for a meter — the copy
+  form's declaration is local-only: syncing a derived value
+  would pay for the copy and fight its derivation. The
+  declaration is placed outside any renaming scope (below),
+  not merely on the host: a host inside a renaming scope
+  would rename the declared name away from the name the
+  wheel binds.
 - One of two ownership forms supplies the continuous writer:
   - **Platform-derived parameter.** The displayed name is the
     derived parameter's own name (a PhysBone's or Contact's
@@ -81,7 +101,12 @@ an external change never touches the player's value.
 // whose two children write the display parameter as the
 // constants 0 and 1, so the display parameter equals the
 // source every frame.
-AnimatorController BuildMeterController(string name, string sourceParameter, string displayParameter)
+// sourceMin/sourceMax are the source parameter's own range;
+// the thresholds carry the normalization, so a source outside
+// [0, 1] (or a Bool/Int source read as Float) still maps onto
+// the display range instead of clamping at the wheel.
+AnimatorController BuildMeterController(string name, string sourceParameter, string displayParameter,
+    float sourceMin = 0f, float sourceMax = 1f)
 {
     var controller = new AnimatorController();
     controller.AddParameter(sourceParameter, AnimatorControllerParameterType.Float);
@@ -109,8 +134,8 @@ AnimatorController BuildMeterController(string name, string sourceParameter, str
         blendParameter = sourceParameter,
         useAutomaticThresholds = false,
     };
-    tree.AddChild(ConstantParameterClip(name + " 0", displayParameter, 0f), 0f);
-    tree.AddChild(ConstantParameterClip(name + " 1", displayParameter, 1f), 1f);
+    tree.AddChild(ConstantParameterClip(name + " 0", displayParameter, 0f), sourceMin);
+    tree.AddChild(ConstantParameterClip(name + " 1", displayParameter, 1f), sourceMax);
 
     var state = layer.stateMachine.AddState(name);
     state.motion = tree;
@@ -128,20 +153,34 @@ AnimatorController BuildMeterController(string name, string sourceParameter, str
 // the Radial Puppet item, and the installer that gets the
 // item installed. Four features in one block, annotated in
 // the code: declaration, merge, item, installer.
-void EmitMeter(GameObject host, string displayParameter, AnimatorController copyController)
+void EmitMeter(GameObject avatarRoot, GameObject host, string displayParameter, AnimatorController copyController)
 {
-    // Feature 1: declare the displayed parameter, local-only,
-    // unsaved — a derived value has nothing to save.
-    var parameters = host.AddComponent<ModularAvatarParameters>();
-    parameters.parameters.Add(new ParameterConfig
+    // Feature 1 (copy form only): declare the displayed
+    // parameter, local-only, unsaved — a derived value has
+    // nothing to save. The declaration sits on the avatar
+    // root, outside any renaming scope the host may be in;
+    // the platform-derived form declares nothing, because the
+    // platform component already declares its parameter.
+    if (copyController != null)
     {
-        nameOrPrefix = displayParameter,
-        syncType = ParameterSyncType.Float,
-        localOnly = true,
-        saved = false,
-        defaultValue = 0f,
-        hasExplicitDefaultValue = true,
-    });
+        var parameters = avatarRoot.AddComponent<ModularAvatarParameters>();
+        parameters.parameters.Add(new ParameterConfig
+        {
+            nameOrPrefix = displayParameter,
+            remapTo = null,
+            internalParameter = false,
+            isPrefix = false,
+            syncType = ParameterSyncType.Float,
+            localOnly = true,
+            bitWidth = 0,
+            representation = ParameterRepresentation.Default,
+            useCustomLerpDuration = false,
+            customLerpDuration = 0f,
+            saved = false,
+            defaultValue = 0f,
+            hasExplicitDefaultValue = true,
+        });
+    }
 
     // Feature 2 (copy form only): merge the copy layer that
     // keeps the display parameter equal to its source.
@@ -150,12 +189,18 @@ void EmitMeter(GameObject host, string displayParameter, AnimatorController copy
         var merge = host.AddComponent<ModularAvatarMergeAnimator>();
         merge.animator = copyController;
         merge.layerType = VRCAvatarDescriptor.AnimLayerType.FX;
+        merge.pathMode = MergeAnimatorPathMode.Absolute;
         merge.matchAvatarWriteDefaults = true;
+        merge.deleteAttachedAnimator = false;
+        merge.relativePathRoot = new AvatarObjectReference();
+        merge.layerPriority = 0;
+        merge.mergeAnimatorMode = MergeAnimatorMode.Append;
     }
 
     // Feature 3: the wheel itself — an ordinary Radial Puppet
     // item bound to the displayed parameter.
     var item = host.AddComponent<ModularAvatarMenuItem>();
+    item.label = displayParameter;
     item.Control = new VRCExpressionsMenu.Control
     {
         name = displayParameter,

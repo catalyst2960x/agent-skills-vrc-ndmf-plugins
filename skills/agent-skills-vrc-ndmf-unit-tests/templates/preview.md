@@ -20,13 +20,16 @@ built avatar; `ObservedState`, the plain-data state its
 filter observes, with exact value equality and a deep
 `Clone()`; and `PreviewProbe`, the adopting product's entry
 point for running one filter frame outside a preview
-session and reading the proxy it produced.
+session and reading the proxy it produced. The probe also
+exposes the filter's target groups for a renderer set, so a
+case can assert which renderer types the filter returns.
 
 ## Skeleton
 
 ```csharp
 // [Editor: unit tests]
 // Stand-ins to implement (document-local; contracts in the introduction): NDMFReactiveComponent, ObservedState, PreviewProbe
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -70,6 +73,40 @@ public class PreviewTests : PluginTestBase
 
         state.IsActive = false;
         Assert.AreNotEqual(state, copy);
+    }
+
+    // PREV-05: caches invalidated first, OnFrame re-application
+    // after a proxy reset, and unsupported renderer types
+    // excluded from the target groups.
+    [Test]
+    public void PreviewSurvivesResetAndExcludesUnsupportedRenderers()
+    {
+        nadena.dev.ndmf.preview.PropCacheDebug.InvalidateAllCaches();
+
+        var root = CreateMinimalAvatar();
+        var target = CreateChild(root, "Target");
+        target.SetActive(false);
+        var component = CreateChild(root, "Reactive").AddComponent<NDMFReactiveComponent>();
+        component.Target = target;
+        component.DesignedActive = true;
+
+        var proxy = PreviewProbe.RunFrame(component, target);
+        Assert.IsTrue(proxy.activeSelf);
+
+        // The proxy is re-copied from the original every frame;
+        // a second frame after that reset still shows the
+        // designed state, because OnFrame re-applies it.
+        proxy.SetActive(false);
+        var second = PreviewProbe.RunFrame(component, target);
+        Assert.IsTrue(second.activeSelf);
+
+        // An unsupported renderer type in the target set is
+        // excluded before grouping; returning it would discard
+        // every group.
+        var particles = CreateChild(root, "Particles")
+            .AddComponent<ParticleSystemRenderer>();
+        var groups = PreviewProbe.TargetGroups(component, target, particles.gameObject);
+        Assert.IsFalse(groups.SelectMany(g => g).Contains(particles));
     }
 
     // PREV-04: running the preview leaves the scene's original values unchanged.

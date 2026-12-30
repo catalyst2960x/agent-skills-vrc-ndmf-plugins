@@ -15,7 +15,7 @@ resolved source type.
 
 - Resolution consults three sources, in this order, and stops at
   the first hit:
-  1. The build-time parameter set (NDMF `ParameterInfo` for the
+  1. The build-time parameter set (the Non-Destructive Modular Framework, NDMF, `ParameterInfo` for the
      avatar), keyed by effective name. PhysBone parameters are
      expanded through `SubParameters()`: each derived name
      (effective name + the suffix beyond the original name) is
@@ -37,9 +37,14 @@ resolved source type.
 
 ```csharp
 // [Editor: NDMF pass]
-static Dictionary<string, AnimatorControllerParameterType?> BuildIndex(BuildContext ctx)
+// The index key is the (Namespace, EffectiveName) pair: an
+// untyped prefix entry in one namespace must not cover a typed
+// entry of the same name in another. Lookup by name alone
+// searches the namespaces in the order the product's
+// parameters live in, and the first hit wins.
+static Dictionary<(ParameterNamespace, string), AnimatorControllerParameterType?> BuildIndex(BuildContext ctx)
 {
-    var index = new Dictionary<string, AnimatorControllerParameterType?>();
+    var index = new Dictionary<(ParameterNamespace, string), AnimatorControllerParameterType?>();
     var provided = ParameterInfo.ForContext(ctx).GetParametersForObject(ctx.AvatarRootObject);
     foreach (var parameter in provided)
     {
@@ -48,22 +53,39 @@ static Dictionary<string, AnimatorControllerParameterType?> BuildIndex(BuildCont
             foreach (var sub in parameter.SubParameters())
             {
                 var suffix = sub.OriginalName.Substring(parameter.OriginalName.Length);
-                var key = parameter.EffectiveName + suffix;
+                var key = (parameter.Namespace, parameter.EffectiveName + suffix);
                 if (!index.ContainsKey(key)) index[key] = sub.ParameterType;
             }
         }
-        else if (!index.ContainsKey(parameter.EffectiveName))
+        else if (parameter.Source is VRCRaycast)
         {
-            index[parameter.EffectiveName] = parameter.ParameterType;
+            // A Raycast declares in the PhysBones prefix namespace,
+            // so SubParameters() would invent PhysBone names; its
+            // derived parameters are indexed by name and type from
+            // the platform definition instead.
+            foreach (var (suffix, type) in RaycastDerived)
+            {
+                var key = (parameter.Namespace, parameter.EffectiveName + suffix);
+                if (!index.ContainsKey(key)) index[key] = type;
+            }
+        }
+        else
+        {
+            var key = (parameter.Namespace, parameter.EffectiveName);
+            if (!index.ContainsKey(key)) index[key] = parameter.ParameterType;
         }
     }
     return index;
 }
 
 static AnimatorControllerParameterType? ResolveType(
-    Dictionary<string, AnimatorControllerParameterType?> index, string name)
+    Dictionary<(ParameterNamespace, string), AnimatorControllerParameterType?> index, string name)
 {
-    if (!string.IsNullOrEmpty(name) && index.TryGetValue(name, out var type)) return type;
+    if (!string.IsNullOrEmpty(name))
+    {
+        foreach (var ns in LookupNamespaces)
+            if (index.TryGetValue((ns, name), out var type)) return type;
+    }
     if (!string.IsNullOrEmpty(name) && BuiltinParameters.TryGetValue(name, out var builtin)) return builtin;
     return null;
 }

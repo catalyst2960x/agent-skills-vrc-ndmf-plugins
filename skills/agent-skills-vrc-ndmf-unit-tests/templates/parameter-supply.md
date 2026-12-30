@@ -72,13 +72,19 @@ public class ParameterSupplyTests : PluginTestBase
             .Select(p => p.name).ToArray();
     }
 
-    // PARAM-04: another component's renaming does not catch the supplied parameter's name.
+    // PARAM-04: renaming whose scope contains the component does
+    // not catch the supplied parameter's name — the plugin's own
+    // remapping is a no-op for its parameters, so the declaration
+    // is placed where the rename does not reach it. A renamer
+    // beside the component would prove nothing: its scope is its
+    // own subtree.
     [Test]
     public void SuppliedNamesSurviveRenaming()
     {
         var root = CreateMinimalAvatar();
-        CreateChild(root, "Toggle").AddComponent<NDMFComponent>().Target = CreateChild(root, "Target");
-        var renamer = CreateChild(root, "Renamer").AddComponent<ModularAvatarParameters>();
+        var scope = CreateChild(root, "Scope");
+        CreateChild(scope, "Toggle").AddComponent<NDMFComponent>().Target = CreateChild(root, "Target");
+        var renamer = scope.AddComponent<ModularAvatarParameters>();
         renamer.parameters = new System.Collections.Generic.List<ParameterConfig>
         {
             new ParameterConfig
@@ -107,10 +113,20 @@ public class ParameterSupplyTests : PluginTestBase
 
         CollectionAssert.AreEqual(first, second);
         Assert.AreEqual(first.Length, first.Distinct().Count());
+        // Deterministic is not enough: the list is the designed
+        // one, in scan order, not merely stable between calls.
+        CollectionAssert.AreEqual(
+            new[] { "NDMFComponent/Active", "NDMFComponent/Index" },
+            first.Select(s => s.Name).ToArray());
         Assert.IsFalse(ParameterSuggestions.Collides(
             new Suggested("Input", typeof(bool)), new Suggested("Input", typeof(bool))));
         Assert.IsTrue(ParameterSuggestions.Collides(
             new Suggested("Input", typeof(bool)), new Suggested("Input", typeof(float))));
+        // Derived names from one prefix are judged together: a
+        // suggestion colliding with any member of the family
+        // collides with the family.
+        Assert.IsTrue(ParameterSuggestions.CollidesWithFamily(
+            new Suggested("Bone_Angle", typeof(int)), "Bone"));
     }
 
     // PARAM-08: a recorded assignment lands on the build copy only; a filled field is not overwritten.
@@ -154,6 +170,21 @@ public class ParameterSupplyTests : PluginTestBase
         Assert.AreEqual("First",
             built.transform.Find("Consumer").GetComponent<NDMFConsumerComponent>().ParameterName);
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
+
+        // A target outside the avatar reports NonFatal and is skipped.
+        var outsideRoot = CreateMinimalAvatar();
+        var outsideConsumer = Track(new GameObject("OutsideConsumer"))
+            .AddComponent<NDMFConsumerComponent>();
+        var outsideAssigner = CreateChild(outsideRoot, "Toggle").AddComponent<NDMFComponent>();
+        outsideAssigner.Assignments = new[]
+        {
+            new Assignment { Consumer = outsideConsumer, Name = "Assigned" },
+        };
+
+        Build(outsideRoot, out var outsideErrors);
+
+        Assert.AreEqual("", outsideConsumer.ParameterName);
+        Assert.IsTrue(outsideErrors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
     }
 
     // PARAM-02: the supplied parameter's type, default, sync, and persistence match the settings.
@@ -169,6 +200,7 @@ public class ParameterSupplyTests : PluginTestBase
 
         Assert.NotNull(supplied);
         Assert.AreEqual(VRCExpressionParameters.ValueType.Bool, supplied.valueType);
+        Assert.AreEqual(0f, supplied.defaultValue);
         Assert.IsTrue(supplied.networkSynced);
         Assert.IsTrue(supplied.saved);
     }
@@ -189,6 +221,31 @@ public class ParameterSupplyTests : PluginTestBase
         Assert.IsTrue(definition.networkSynced);
         Assert.IsTrue(definition.saved);
         Assert.AreEqual(0f, definition.defaultValue);
+
+        // The other side: an existing definition is preserved,
+        // not overwritten by the guarantee.
+        var existingRoot = CreateMinimalAvatar();
+        existingRoot.GetComponent<VRCAvatarDescriptor>().expressionParameters.parameters = new[]
+        {
+            new VRCExpressionParameters.Parameter
+            {
+                name = "NDMFComponent/Index",
+                valueType = VRCExpressionParameters.ValueType.Int,
+                defaultValue = 3f,
+                networkSynced = false,
+                saved = false,
+            },
+        };
+        CreateChild(existingRoot, "Toggle").AddComponent<NDMFComponent>().Target =
+            CreateChild(existingRoot, "Target");
+
+        var existingBuilt = Build(existingRoot, out _);
+        var preserved = System.Array.Find(
+            existingBuilt.GetComponent<VRCAvatarDescriptor>().expressionParameters.parameters,
+            p => p.name == "NDMFComponent/Index");
+        Assert.AreEqual(3f, preserved.defaultValue);
+        Assert.IsFalse(preserved.networkSynced);
+        Assert.IsFalse(preserved.saved);
     }
 
     // PARAM-10: Expression Parameters (3), the controller (0), and the guarantee (0) disagree;
@@ -229,6 +286,33 @@ public class ParameterSupplyTests : PluginTestBase
         Assert.AreEqual(3f, WinningDefault(true));
     }
 
+    // PARAM-11: the declaration carries the full sync shape, so
+    // budget accounting from the declaration matches the written
+    // asset. Read through ParameterInfo over a direct context,
+    // before any writing pass runs.
+    [Test]
+    public void DeclarationCarriesTheFullSyncShape()
+    {
+        var root = CreateMinimalAvatar();
+        CreateChild(root, "Toggle").AddComponent<NDMFComponent>().Target = CreateChild(root, "Target");
+
+        var ctx = CreateContext(root);
+        var declared = ParameterInfo.ForContext(ctx).GetParametersForObject(root).ToArray();
+
+        var active = declared.Single(p => p.EffectiveName == "NDMFComponent/Active");
+        Assert.IsTrue(active.WantSynced);
+        Assert.IsFalse(active.IsAnimatorOnly);
+        Assert.IsFalse(active.IsHidden);
+        Assert.AreEqual(0f, active.DefaultValue);
+        Assert.AreEqual(1, active.BitUsage);
+
+        var index = declared.Single(p => p.EffectiveName == "NDMFComponent/Index");
+        Assert.IsTrue(index.WantSynced);
+        Assert.AreEqual(8, index.NumericBitWidth ?? 8);
+        Assert.AreEqual(ParameterSignedness.Unsigned, index.Signedness);
+        Assert.AreEqual(index.BitUsage, 8);
+    }
+
     // PARAM-05: types resolve by priority — an existing parameter by its own type, a built-in
     // by the catalogue, an unknown name as Float.
     [Test]
@@ -249,7 +333,7 @@ public class ParameterSupplyTests : PluginTestBase
             fx.parameters.Single(p => p.name == "IsLocal").type);
         Assert.AreEqual(AnimatorControllerParameterType.Float,
             fx.parameters.Single(p => p.name == "NoSuchParameter").type);
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
     }
 }
 ```

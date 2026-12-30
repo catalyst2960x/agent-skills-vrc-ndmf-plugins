@@ -65,9 +65,10 @@ public class ComponentProcessingTests : PluginTestBase
 
         var built = Build(root, out var errors);
 
-        Assert.AreEqual(0, FindFxController(built).layers.Length);
+        Assert.IsFalse(FindFxController(built).layers.Any(l => l.name.StartsWith("NDMFComponent [")),
+            "no generated layer expected; layers are: " + string.Join(", ", FindFxController(built).layers.Select(l => l.name)));
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.Information));
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
     }
 
     // PASS-03: a set-but-invalid value generates nothing, reports NonFatal, and does not stop the build.
@@ -80,9 +81,10 @@ public class ComponentProcessingTests : PluginTestBase
 
         var built = Build(root, out var errors);
 
-        Assert.AreEqual(0, FindFxController(built).layers.Length);
+        Assert.IsFalse(FindFxController(built).layers.Any(l => l.name.StartsWith("NDMFComponent [")),
+            "no generated layer expected; layers are: " + string.Join(", ", FindFxController(built).layers.Select(l => l.name)));
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
     }
 
     // PASS-04: a target outside the avatar generates nothing and reports NonFatal.
@@ -95,8 +97,10 @@ public class ComponentProcessingTests : PluginTestBase
 
         var built = Build(root, out var errors);
 
+        Assert.IsFalse(FindFxController(built).layers.Any(l => l.name.StartsWith("NDMFComponent [")),
+            "no generated layer expected; layers are: " + string.Join(", ", FindFxController(built).layers.Select(l => l.name)));
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal));
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
     }
 
     // PASS-05: every component is processed; a failing one stops neither the others nor their removal.
@@ -133,7 +137,19 @@ public class ComponentProcessingTests : PluginTestBase
         var paths = clip.GetCurveBindings().Select(b => b.path).ToArray();
 
         CollectionAssert.AreEquivalent(new[] { "Target", "Extra1", "Extra2" }, paths);
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
+
+        // The null array itself, not only null elements.
+        var nullRoot = CreateMinimalAvatar();
+        var nullComponent = AddToggle(nullRoot, CreateChild(nullRoot, "Target"));
+        nullComponent.ExtraTargets = null;
+
+        var nullBuilt = Build(nullRoot, out var nullErrors);
+        var nullLayer = RequireLayer(FindFxController(nullBuilt), "NDMFComponent [Target]");
+        var nullPaths = FindClip(RequireState(nullLayer, "Active"))
+            .GetCurveBindings().Select(b => b.path).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "Target" }, nullPaths);
+        Assert.IsFalse(nullErrors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError));
     }
 
     // PASS-08: a mid-generation failure leaves no partial output; the other component's output is untouched.
@@ -150,7 +166,7 @@ public class ComponentProcessingTests : PluginTestBase
 
         // No Error first, summaries on the assertions: a
         // skipped generation says why in the reports.
-        Assert.IsFalse(errors.Any(e => e.TheError.Severity == ErrorSeverity.Error), ReportSummary(errors));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity is ErrorSeverity.Error or ErrorSeverity.InternalError), ReportSummary(errors));
         RequireLayer(fx, "NDMFComponent [Target]", ReportSummary(errors));
         AssertLayerAbsent(fx, "NDMFFailingComponent [FailTarget]", ReportSummary(errors));
         Assert.IsTrue(errors.Any(e => e.TheError.Severity == ErrorSeverity.NonFatal), ReportSummary(errors));

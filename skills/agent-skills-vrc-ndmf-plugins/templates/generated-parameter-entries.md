@@ -20,11 +20,23 @@ prefix, and the component generates three parameters from it.
     `{p}_Angle` (Float), `{p}_Stretch` (Float), `{p}_Squish`
     (Float).
   - Contact Receiver: `{p}` itself — Float for a Proximity
-    receiver, Bool otherwise.
+    receiver, Bool otherwise — plus, when the receiver's
+    advanced options are enabled, the derived family:
+    `{p}_SenderType` (Int), `{p}_SenderLocalPositionX/Y/Z`,
+    `{p}_SenderLossyScaleX/Y/Z`, `{p}_SenderVelocityX/Y/Z`,
+    `{p}_SenderVelocityMagnitude`, `{p}_PointSeparation`
+    (Float), `{p}_ProximitySpeed` (Float, Proximity only), and
+    `{p}_CollisionTag_{tag}` (Bool) per collision tag.
   - VRCRaycast: `{p}_Hit` (Bool), `{p}_Ratio` (Float),
     `{p}_Distance` (Float).
 - VRCRaycast exists only in SDK 3.10.3 and later; the entries and
   every use sit behind a version define on the SDK package.
+
+The `VRCSDK_3_10_3_OR_NEWER` symbol is not predefined: the
+Editor asmdef defines it in versionDefines against the VRChat
+SDK package (`com.vrchat.avatars`, version expression
+`[3.10.3,)`). Without that entry the Raycast branch is
+compiled out and Raycast parameters are silently missing.
 
 ## Skeleton
 
@@ -47,6 +59,22 @@ public static List<(string Name, AnimatorControllerParameterType Type)> Generate
         result.Add((baseName, IsProximity(receiver)
             ? AnimatorControllerParameterType.Float
             : AnimatorControllerParameterType.Bool));
+        if (receiver.allowAdvancedOptions)
+        {
+            result.Add((baseName + "_SenderType", AnimatorControllerParameterType.Int));
+            foreach (var suffix in new[]
+            {
+                "_SenderLocalPositionX", "_SenderLocalPositionY", "_SenderLocalPositionZ",
+                "_SenderLossyScaleX", "_SenderLossyScaleY", "_SenderLossyScaleZ",
+                "_SenderVelocityX", "_SenderVelocityY", "_SenderVelocityZ",
+                "_SenderVelocityMagnitude", "_PointSeparation",
+            })
+                result.Add((baseName + suffix, AnimatorControllerParameterType.Float));
+            if (IsProximity(receiver))
+                result.Add((baseName + "_ProximitySpeed", AnimatorControllerParameterType.Float));
+            foreach (var tag in receiver.collisionTags)
+                result.Add((baseName + "_CollisionTag_" + tag, AnimatorControllerParameterType.Bool));
+        }
     }
 #if VRCSDK_3_10_3_OR_NEWER
     else if (component is VRCRaycast)

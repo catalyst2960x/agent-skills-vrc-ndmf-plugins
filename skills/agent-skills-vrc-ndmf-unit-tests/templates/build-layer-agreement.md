@@ -34,19 +34,31 @@ public class BuildLayerAgreementTests : PluginTestBase
     [Test]
     public void PassAndPipelineAgree()
     {
-        var root = CreateMinimalAvatar();
-        var target = CreateChild(root, "Target");
-        var holder = CreateChild(root, "Toggle");
-        holder.AddComponent<NDMFComponent>().Target = target;
+        // Two fixture avatars: the direct pass mutates the object
+        // it is given, so the pipeline run needs its own copy.
+        var directRoot = CreateMinimalAvatar("Direct");
+        var directTarget = CreateChild(directRoot, "Target");
+        var directHolder = CreateChild(directRoot, "Toggle");
+        directHolder.AddComponent<NDMFComponent>().Target = directTarget;
 
-        var ctx = CreateContext(root);
-        ctx.ActivateExtensionContext<AnimatorServicesContext>();
-        ErrorReport.CaptureErrors(() => NDMFPass.Execute(ctx));
-        var merge = ctx.AvatarRootObject
+        var ctx = CreateContext(directRoot);
+        ctx.ActivateExtensionContextRecursive<AnimatorServicesContext>();
+        // RunForTest is the pass's own shim (Test Infrastructure,
+        // The two build entries); Execute itself is protected.
+        var errors = ErrorReport.CaptureErrors(
+            () => NDMFPass.Instance.RunForTest(ctx));
+        Assert.IsFalse(errors.Any(e => e.TheError.Severity
+            is ErrorSeverity.Error or ErrorSeverity.InternalError),
+            ReportSummary(errors));
+        var merge = directRoot
             .GetComponentInChildren<ModularAvatarMergeAnimator>(true);
         var direct = merge.animator as AnimatorController;
 
-        var built = Build(root, out _);
+        var pipelineRoot = CreateMinimalAvatar("Pipeline");
+        var pipelineTarget = CreateChild(pipelineRoot, "Target");
+        var pipelineHolder = CreateChild(pipelineRoot, "Toggle");
+        pipelineHolder.AddComponent<NDMFComponent>().Target = pipelineTarget;
+        var built = Build(pipelineRoot, out _);
         var pipeline = FindFxController(built);
 
         CollectionAssert.AreEquivalent(

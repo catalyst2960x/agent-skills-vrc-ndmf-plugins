@@ -1,4 +1,4 @@
-# Anti-Patterns: Unity Habits That Break Under NDMF / Modular Avatar
+# Anti-Patterns: Unity Habits That Break Under Non-Destructive Modular Framework (NDMF) / Modular Avatar
 
 Pattern explanations for code written by a Unity developer who does not
 yet know NDMF or Modular Avatar (MA). Each entry names the habit the coder

@@ -16,7 +16,11 @@ same avatar produce the same controller.
   suffixes ` (2)`, ` (3)`, … in the order components are
   collected.
 - The used-name set is per build and per generated controller,
-  shared by every layer the pass adds to that controller.
+  shared by every layer the pass adds to that controller, and
+  seeded with the names of layers already in the controller
+  before the pass adds its own — a generated name that collides
+  with an author's existing layer is disambiguated the same
+  way as a collision between two generated layers.
 - Clip names derived from the layer name inherit the
   disambiguation, so a layer and its clips stay associated.
 

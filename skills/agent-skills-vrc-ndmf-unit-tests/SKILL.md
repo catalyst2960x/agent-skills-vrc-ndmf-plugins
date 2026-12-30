@@ -21,10 +21,7 @@ Avatar — and the test assembly references what the plugin
 references. Dependency versions: NDMF 1.15.*, Modular Avatar
 1.20.*.
 
-This skill is the companion to the NDMF plugin development
-skill: that skill owns how the output is generated, this one
-owns how the generation is verified. Load it before writing or
-extending a plugin's tests.
+Load it before writing or extending a plugin's tests.
 
 ## Table of Contents
 
@@ -52,7 +49,7 @@ extending a plugin's tests.
 | 4 | Replace the pipeline with mocks for an integration claim | Ordering against other passes and other systems' restructuring is part of the claim; a mock removes exactly that | Run the real pipeline through the manual build entry; use a direct BuildContext only for cases whose claim is one pass in isolation (Test Infrastructure) |
 | 5 | Write a case for behaviour only the client shows | Contact response and runtime transitions are not in the build output; the case either asserts nothing or asserts a proxy | Assert the static structure that produces the behaviour; leave the behaviour itself to manual verification, stated as out of scope in the case |
 | 6 | Fix a defect first and add its case afterwards | Without a failing case, the fix is unverified and the defect returns silently | Add the reproducing case first, watch it fail, then fix; the case stays as a regression case with its source recorded (Test Case Catalogue, Regression practice) |
-| 7 | Assert on report message text | Message text is a localization surface; it changes without the defect changing | Assert on the captured ErrorContext severities: unset input is Information, a set-but-invalid value and a contention are NonFatal, and the plugin assigns no Error |
+| 7 | Assert on report message text | Message text is a localization surface; it changes without the defect changing | Assert on the captured severities against the contract in Test Infrastructure (Capturing reports) |
 
 ## Design Decisions Before Starting
 
@@ -68,15 +65,18 @@ extending a plugin's tests.
 - **Two layers of test.** A pass-unit case runs one pass in a
   direct BuildContext and isolates a rule. An integration case
   runs the full pipeline and sees ordering and other systems'
-  effects. The representative cases are integration cases; a
-  pass-unit case is added where a rule needs isolation, and
-  one representative case is run both ways to catch divergence
-  between the layers.
-- **Severity is the report contract.** The plugin's error
-  policy fixes the severity per problem class (Test Case
-  Catalogue, ERR — error reporting): cases assert the severity of each expected
-  report and that no Error appears. Counts alone do not fix
-  the contract, and message text is not asserted.
+  effects. The default layer is the pass-unit case, because a
+  failure there names the pass that broke; the pipeline is
+  reserved for claims that are about ordering, interoperation
+  with other systems, or agreement between the layers, and one
+  representative case is run both ways to catch divergence
+  between them (Anti-Patterns, Pipeline-only testing).
+- **Severity is the report contract.** Cases assert the
+  severity of each expected report against the contract
+  stated once in Test Infrastructure (Capturing reports);
+  the case forms are ERR in the Test Case Catalogue. Counts
+  alone do not fix the contract, and message text is not
+  asserted.
 - **Fixtures in two forms.** A simple hierarchy is built in
   code; a realistic avatar shape is a prefab fixture. Common
   fixtures (the minimal avatar in its platform variants) live
@@ -119,11 +119,15 @@ Run the steps in order.
    tracked cleanup, the minimal avatar, the two build entries
    with error capture, and the FX inspection helpers.
 4. **Pick the cases by plugin type** from the catalogue and
-   implement the required set first: the base cases, the
-   pass cases, the generated-output cases for a generating
-   plugin, the parameter cases for a supplying plugin, the
-   report and non-destructiveness cases for every plugin.
-   Each new case is verified before it counts (T-06).
+   implement the required set first: BASE, PASS, ERR, and ND
+   for every plugin; GEN and ORD for a generating plugin;
+   PARAM for a parameter-supplying plugin; PREV for a
+   reactive plugin; MESH and HIER for a mesh-processing
+   plugin; MENU for a menu-generating plugin; HIER for a
+   hierarchy-restructuring plugin; EDIT for an editor-support
+   plugin; PLAT and LOGIC per feature. A plugin of several
+   types takes the union. Each new case is verified before it
+   counts (T-06).
 5. **For each defect, case first.** Reproduce it as a failing
    case, fix, and keep the case as a regression case.
 6. **On a dependency version change, run everything.**

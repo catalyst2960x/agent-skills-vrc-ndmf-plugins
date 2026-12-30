@@ -57,7 +57,12 @@ public class NonDestructivenessTests : PluginTestBase
         Assert.AreEqual(0, ((AnimatorController)authorsFx).layers.Length);
     }
 
-    // ND-04: every layer the build added carries the plugin's naming form.
+    // ND-04: the plugin's generated layers are identifiable by
+    // its naming form. Other systems' layers (Modular Avatar's
+    // MMD layers in an empty FX, for one) are not the plugin's
+    // output and are not offenders; the claim is that every
+    // layer the plugin generated carries the form, counted
+    // against the components that generated them.
     [Test]
     public void GeneratedOutputIsIdentifiable()
     {
@@ -68,11 +73,11 @@ public class NonDestructivenessTests : PluginTestBase
         var built = Build(root, out _);
         var fx = FindFxController(built);
 
-        Assert.AreEqual(2, fx.layers.Length);
-        var offenders = fx.layers.Where(l => !l.name.StartsWith("NDMFComponent [")).Select(l => l.name).ToArray();
-        Assert.IsEmpty(offenders,
-            "layers without the plugin's naming form: " + string.Join(", ", offenders) +
-            "; all layers: " + string.Join(", ", fx.layers.Select(l => l.name)));
+        var generated = fx.layers.Where(l => l.name.StartsWith("NDMFComponent ["))
+            .Select(l => l.name).OrderBy(n => n).ToArray();
+        CollectionAssert.AreEqual(
+            new[] { "NDMFComponent [Other]", "NDMFComponent [Target]" }, generated,
+            "all layers: " + string.Join(", ", fx.layers.Select(l => l.name)));
     }
 
     // ND-03: an out-of-scope component and what it carries are unchanged on the built avatar.

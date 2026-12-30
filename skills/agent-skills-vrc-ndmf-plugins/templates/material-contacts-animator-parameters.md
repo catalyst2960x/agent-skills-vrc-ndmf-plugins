@@ -52,5 +52,8 @@ Parameters, this also reads the other party's type:
 ```csharp
 // [Editor: NDMF pass]
 controller.AddParameter("ExampleNear", AnimatorControllerParameterType.Float);
+// Advanced Parameters are written only when the receiver's
+// allowAdvancedOptions is set; declaring the parameter without
+// setting it reads a value nothing writes.
 controller.AddParameter("ExampleNear_SenderType", AnimatorControllerParameterType.Int);
 ```

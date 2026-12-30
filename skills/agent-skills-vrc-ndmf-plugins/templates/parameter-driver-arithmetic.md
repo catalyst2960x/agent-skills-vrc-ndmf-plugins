@@ -11,7 +11,7 @@ Driver (a VRChat state behaviour) performs the computation on
 state entry, so no blend trees are built for it. Continuous
 tracking of a changing source, and any operation combining two
 parameters, are outside its operations; those are the blend
-tree route (the AAP templates).
+tree route (the animated-as-parameter (AAP) templates).
 
 ## The operations
 
@@ -44,7 +44,10 @@ parameter.
   diverge between instances. The documented form is a synced
   destination with the driver set to Local Only, so only the
   wearer's instance computes and the result reaches the others
-  through sync.
+  through sync. A driver whose destination is synced is
+  therefore localOnly; a driver writing a controller-only or
+  local destination is not, because no sync carries its result
+  and every instance must compute its own.
 - No operation combines two parameters: Copy overwrites its
   destination, and Add takes a constant. Parameter plus
   parameter, parameter times parameter, and parameter divided
@@ -93,20 +96,29 @@ static void AddDriver(AnimatorState state, bool localOnly,
     foreach (var operation in operations) driver.parameters.Add(operation);
 }
 
-// Constant assignment and a counter step: Mode := 3, Count += 1.
-AddDriver(compute, false,
+// The AddDriver calls below are alternatives, one per compute
+// state: a state carries one Parameter Driver behaviour, and
+// every operation the state performs goes into that driver's
+// list. Stacking several drivers on one state is not the form.
+//
+// Constant assignment and a counter step into synced
+// destinations: Mode := 3, Count += 1. Local Only, so only the
+// wearer's instance steps the counter and sync carries it.
+AddDriver(compute, true,
     Set("Mode", 3),
     Add("Count", 1));
 
 // Multiplication and division by a constant, as range
-// conversions: Scaled := Speed * 2, Halved := Speed / 2.
+// conversions into controller-only destinations, computed on
+// every instance: Scaled := Speed * 2, Halved := Speed / 2.
 AddDriver(compute, false,
     Remap("Speed", 0f, 1f, "Scaled", 0f, 2f),
     Remap("Speed", 0f, 1f, "Halved", 0f, 0.5f));
 
-// An affine form in one driver: Out := In * 0.5 + 0.25. The Add
-// runs after the Copy because operations run in list order.
-AddDriver(compute, false,
+// An affine form in one driver into a synced destination:
+// Out := In * 0.5 + 0.25, Local Only. The Add runs after the
+// Copy because operations run in list order.
+AddDriver(compute, true,
     Remap("In", 0f, 1f, "Out", 0f, 0.5f),
     Add("Out", 0.25f));
 
@@ -135,4 +147,8 @@ enter.AddCondition(AnimatorConditionMode.If, 0f, "ComputeNow");
 var back = compute.AddTransition(idle);
 back.hasExitTime = false;
 back.duration = 0f;
+// The return transition carries no condition, so the compute
+// state runs once per entry; the entry condition must be
+// cleared by the driver or by the requesting logic, or the
+// state re-enters every frame while ComputeNow stays true.
 ```

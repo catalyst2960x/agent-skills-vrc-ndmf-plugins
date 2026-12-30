@@ -9,7 +9,7 @@ index holds how the work proceeds.
 
 Steps:
 
-1. Create the test assembly in the MA form: Editor-only,
+1. Create the test assembly in the Modular Avatar (MA) form: Editor-only,
    UNITY_INCLUDE_TESTS, TestRunner references, nunit as a
    precompiled reference.
 2. Copy the test base from the test-base template; set the
@@ -24,6 +24,12 @@ Traps:
   ships test code in the product.
 - A base whose own cases were never run: every later failure
   is ambiguous between the product and the fixture.
+- A suite that shows nothing in the Test Runner: the package
+  is missing from the project manifest's testables, or the
+  test folder still carries its trailing `~`. An unsaved
+  scene blocks the runner's domain reload and stalls the run
+  before any case executes (Test Infrastructure, Running the
+  tests).
 
 ## T-02: Build a fixture
 
@@ -87,8 +93,9 @@ Traps:
 Steps:
 
 1. Wrap the build in CaptureErrors.
-2. Assert severities: the class of problem maps to
-   Information or NonFatal, and no entry is an Error.
+2. Assert severities against the contract in Test
+   Infrastructure (Capturing reports), including the absent
+   Error and InternalError check that comes first.
 3. Assert the generation side of the same case in the same
    test: what was generated, or that nothing was.
 
@@ -103,32 +110,17 @@ Traps:
 
 Steps:
 
-1. Make it fail. For a regression case, revert the fix; for
-   a new case, perturb the designed behaviour in a scratch
-   copy — the designed value, the threshold, the generation
-   itself. Run the case and confirm it fails at the
-   assertion that carries its claim, not in the fixture,
-   the build, or teardown. Restore the perturbation.
-2. Re-derive the expectations. Every expected value traces
-   to the designed behaviour or to an enumerated fixture
-   input; a value taken from the build's current output is
-   replaced by the designed one.
-3. Run the case alone, then in the full suite, then once
-   more. The verdict is the same all three times.
-4. Check the subject. An integration claim ran the real
-   pipeline, and every stand-in in the fixture acts under
-   the contract its template states.
-5. Read the case once. It states its fixture, its build,
-   and its assertions, and nothing else; logic beyond that
-   belongs in the base or in the product.
+1. Perturb the designed behaviour (or revert the fix) in a scratch
+   copy and confirm the case fails at its claim assertion; restore
+   the perturbation (Test Infrastructure, Verifying a case).
+2. Re-derive every expected value from the designed behaviour or
+   the fixture inputs.
+3. Run the case alone, then in the full suite, then once more.
+4. Check the subject ran the real pipeline where the claim needs
+   it, and that every stand-in acts under its stated contract.
+5. Read the case once for logic that belongs in the base or the
+   product.
 
-Traps:
-
-- Perturbing the fixture instead of the behaviour: the
-  case fails because its input changed, which shows nothing
-  about detecting the defect.
-- Accepting any failure as detection: a case that fails in
-  its setup "detects" every defect, and therefore none.
 ## T-07: Record a regression case for a defect
 
 Steps:
@@ -161,8 +153,9 @@ Steps:
    assembly before opening the runner.
 3. In the Test Runner window, run the base verification
    cases first, then the plugin's whole assembly on the
-   EditMode tab; the PlayMode layer runs on the PlayMode
-   tab.
+   EditMode tab; the PlayMode final check (PLAT-03) runs on
+   the PlayMode tab and is not part of the suite's
+   completion condition.
 4. Read the failures in the runner and triage them
    (Diagnosing a Failing Case). For CI, the same run goes
    through batch mode with `-runTests` and an XML results
